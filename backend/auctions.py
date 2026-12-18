@@ -1,0 +1,123 @@
+import secrets
+import time
+
+from fastapi import APIRouter, Request
+from sqlalchemy import select
+
+from .forms import NewAuction, Number, Offer
+from .groups import valid_members
+from .models import Auction, Bid, Group, Rules, db, leader
+from .rooms import get_room, participant, summary
+from .security import authorize, check
+
+router = APIRouter()
+
+
+@router.post("/api/rooms")
+def create(data: NewAuction, req: Request):
+    with db(True) as s:
+        authorize(s, req, True)
+        group = (
+            s.get(Group, data.group_id, with_for_update=True) if data.group_id else None
+        )
+        check(not data.group_id or group, "Group not found.", 404)
+        pool = valid_members(s, data.pool)
+        check(
+            not group or set(group.members) == set(pool),
+            "Group changed. Reopen the form.",
+            409,
+        )
+        check(
+            data.minimum + data.step <= data.value,
+            "The minimum and increment exceed the total value.",
+            400,
+        )
+        now = time.time()
+        a = Auction(
+            token=secrets.token_urlsafe(24),
+            name=data.name,
+            value=data.value,
+            minimum=data.minimum,
+            step=data.step,
+            pool=pool,
+            start=now,
+            end=now + data.seconds,
+            expiry=now + data.seconds + data.keep * 60,
+            status="ACTIVE",
+        )
+        s.add(a)
+        s.add(
+            Rules(
+                token=a.token,
+                hidden=data.hidden,
+                buffer=data.buffer,
+                group_id=data.group_id,
+                group_name=group.name if group else None,
+            )
+        )
+        return summary(a)
+
+
+@router.post("/api/rooms/{token}/expire")
+def expire(token: str, req: Request):
+    with db(True) as s:
+        authorize(s, req, True)
+        a = get_room(s, token, True)
+        a.status = "EXPIRED"
+        a.expiry = time.time()
+    return {"ok": True}
+
+
+@router.post("/api/rooms/{token}/bid")
+def bid(token: str, data: Offer, req: Request):
+    with db(True) as s:
+        a = get_room(s, token, True)
+        m = participant(s, req, a)
+        old = s.scalar(select(Bid).where(Bid.token == token, Bid.key == str(data.key)))
+        if old:
+            check(
+                old.member == m.id and old.amount == data.amount,
+                "Bid key already used.",
+                409,
+            )
+            return dict(amount=old.amount)
+        last = leader(s, token)
+        floor = (last.amount if last else a.minimum) + a.step
+        now = time.time()
+        check(a.status == "ACTIVE" and now < a.end, "Bidding has closed.", 409)
+        check(
+            floor <= data.amount <= a.value,
+            "Bid changed. Check the latest amount.",
+            409,
+        )
+        rules = s.get(Rules, token)
+        buffer = rules.buffer if rules else 0
+        a.end += buffer
+        a.expiry += buffer
+        s.add(
+            Bid(
+                token=token,
+                member=m.id,
+                amount=data.amount,
+                at=now,
+                key=str(data.key),
+                buffer=buffer,
+            )
+        )
+        return dict(amount=data.amount)
+
+
+@router.post("/api/rooms/{token}/number")
+def contribute(token: str, data: Number, req: Request):
+    with db(True) as s:
+        a = get_room(s, token, True)
+        m = participant(s, req, a)
+        check(
+            a.status == "LUCKY_DRAW" and time.time() < a.draw["cutoff"],
+            "Number entry has closed.",
+            409,
+        )
+        inputs = a.draw["inputs"]
+        check(str(m.id) not in inputs, "You already submitted a number.", 409)
+        a.draw = {**a.draw, "inputs": {**inputs, str(m.id): data.number}}
+        return {"ok": True}

@@ -1,0 +1,80 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError
+
+from backend import accounts, auctions, controls, groups, live
+from backend.draw import tick
+from backend.models import db, initialize
+from backend.rooms import get_room
+from backend.security import same_site
+
+
+async def worker():
+    while True:
+        try:
+            await asyncio.to_thread(tick)
+        except Exception:
+            logging.exception("Closing worker will retry")
+        await asyncio.sleep(0.7)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    initialize()
+    task = asyncio.create_task(worker())
+    yield
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+for module in (accounts, groups, auctions, controls, live):
+    app.include_router(module.router)
+
+
+@app.middleware("http")
+async def headers(req, call):
+    if req.method != "GET" and not same_site(req):
+        return Response(status_code=403)
+    res = await call(req)
+    res.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    res.headers["Referrer-Policy"] = "no-referrer"
+    res.headers["X-Frame-Options"] = "DENY"
+    res.headers["X-Content-Type-Options"] = "nosniff"
+    return res
+
+
+@app.exception_handler(IntegrityError)
+async def conflict(request, exc):
+    return JSONResponse(
+        {"detail": "This record already exists. Refresh and try again."}, 409
+    )
+
+
+dist = Path(__file__).parent / "dist"
+app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False))
+
+
+@app.get("/mark.svg")
+def logo():
+    return FileResponse(dist / "mark.svg")
+
+
+@app.get("/")
+@app.get("/b/{token}")
+def shell(token: str | None = None):
+    if token:
+        with db() as s:
+            try:
+                get_room(s, token)
+            except HTTPException:
+                return FileResponse(dist / "index.html", status_code=410)
+    return FileResponse(dist / "index.html")

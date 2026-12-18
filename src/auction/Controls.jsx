@@ -1,0 +1,426 @@
+import React, { useState, useRef } from "react";
+import {
+  UserPlus,
+  Timer,
+  Settings2,
+  Square,
+  UserCheck,
+  LockKeyhole,
+  Link2,
+  Undo2,
+} from "lucide-react";
+import { api, pathFor, invite } from "../api";
+import { useText } from "../i18n";
+import {
+  Avatar,
+  CopyButton,
+  ErrorText,
+  Modal,
+  useTask,
+  money,
+  clock,
+} from "../shared";
+import { RuleInputs } from "./Create";
+import { Picker, MemberForm } from "../accounts/Directory";
+
+export function ActionModal({ room, home, refresh, action, close }) {
+  const { busy, error, run } = useTask(),
+    t = useText();
+  const [pool, select] = useState([]),
+    [adding, add] = useState(false);
+  const pending = useRef({});
+  const { kind, bid } = action;
+  const title = {
+    extend: t("Add time", "समय बढ़ाएँ"),
+    settings: t("Auction settings", "नीलामी की सेटिंग"),
+    invite: t("Add members", "सदस्य जोड़ें"),
+    reverse: t("Reverse bid", "बोली रद्द करें"),
+    finish: t("End auction", "नीलामी समाप्त करें"),
+    expire: t("Expire link now", "लिंक अभी बंद करें"),
+  }[kind];
+  function submit(e) {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(e.target));
+    const data = { kind };
+    if (kind === "invite") data.members = pool;
+    if (kind === "extend") data.seconds = Number(values.seconds);
+    if (kind === "settings") {
+      data.buffer = Number(values.buffer);
+      data.hidden = !!values.hidden;
+    }
+    if (kind === "reverse") {
+      data.bid_id = bid.id;
+      data.reason = values.reason;
+    }
+    const req = JSON.stringify(data);
+    if (pending.current.req !== req)
+      pending.current = { req, key: crypto.randomUUID() };
+    run(async () => {
+      if (kind === "expire") await api(pathFor(room.token) + "/expire", {});
+      else
+        await api(pathFor(room.token) + "/control", {
+          ...data,
+          key: pending.current.key,
+        });
+      close(true);
+    });
+  }
+  const members = home.members.filter(
+    (m) => !room.pool.some((p) => p.id === m.id),
+  );
+  return (
+    <>
+      <Modal title={title} close={() => close(false)}>
+        <form className="stack" onSubmit={submit}>
+          {kind === "invite" && (
+            <>
+              <p>
+                {t(
+                  "They can join with the existing link. Saved groups stay unchanged.",
+                  "वे मौजूदा लिंक से जुड़ सकते हैं। सहेजे हुए समूह नहीं बदलेंगे।",
+                )}
+              </p>
+              <Picker
+                members={members}
+                selected={pool}
+                select={select}
+                add={() => add(true)}
+              />
+            </>
+          )}
+          {kind === "extend" && (
+            <>
+              <p>
+                {t(
+                  "The countdown and link expiry will both move forward.",
+                  "नीलामी और लिंक दोनों की अवधि बढ़ेगी।",
+                )}
+              </p>
+              <label>
+                {t("Seconds to add", "कितने सेकंड बढ़ाएँ")}
+                <input
+                  type="number"
+                  name="seconds"
+                  inputMode="numeric"
+                  required
+                  min="1"
+                  max="86400"
+                  defaultValue="60"
+                />
+              </label>
+              <div className="fields">
+                {[30, 60, 120, 300].map((n) => (
+                  <button
+                    type="button"
+                    className="soft"
+                    key={n}
+                    onClick={(e) =>
+                      (e.currentTarget.form.elements.seconds.value = n)
+                    }
+                  >
+                    +{n}
+                    {t("s", "से")}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {kind === "settings" && (
+            <>
+              <RuleInputs buffer={room.buffer} hidden={room.hidden} />
+              <p>
+                {t(
+                  "Changes take effect immediately. Names already seen cannot be made private again.",
+                  "बदलाव तुरंत लागू होंगे। पहले दिखे नाम फिर से गोपनीय नहीं हो सकते।",
+                )}
+              </p>
+            </>
+          )}
+          {kind === "finish" && (
+            <p>
+              {room.bids.some((b) => !b.reversed_at)
+                ? t(
+                    "Stop bidding and settle at the current highest valid bid? This is final.",
+                    "बोली रोककर सबसे ऊँची मान्य बोली पर नतीजा तय करें? यह अंतिम होगा।",
+                  )
+                : t(
+                    "No valid bids remain. End bidding and start the lucky draw now?",
+                    "कोई मान्य बोली नहीं है। नीलामी बंद करके अभी लकी ड्रॉ शुरू करें?",
+                  )}
+            </p>
+          )}
+          {kind === "reverse" && (
+            <>
+              <div className="calc">
+                <b>
+                  {room.pool.find((p) => p.id === bid.member).name} ·{" "}
+                  {money(bid.amount)}
+                </b>
+                <small>{clock(bid.at)}</small>
+              </div>
+              <p>
+                {t(
+                  "The highest remaining bid will lead. The entry stays in history. Time already added is kept.",
+                  "बाकी बोलियों में सबसे ऊँची बोली आगे रहेगी। यह रिकॉर्ड और जोड़ा गया समय बने रहेंगे।",
+                )}
+              </p>
+              <label>
+                {t("Reason for reversal", "रद्द करने का कारण")}
+                <input
+                  required
+                  name="reason"
+                  maxLength="140"
+                  placeholder={t(
+                    "e.g. Amount entered by mistake",
+                    "जैसे गलती से राशि दर्ज हुई",
+                  )}
+                />
+              </label>
+              <small>
+                {t(
+                  "The reason will be visible to members after bidding.",
+                  "बोली समाप्त होने पर सदस्य कारण देख सकेंगे।",
+                )}
+              </small>
+            </>
+          )}
+          {kind === "expire" && (
+            <p>
+              {t(
+                "This immediately removes access to the auction and its results for everyone. This cannot be undone.",
+                "सभी के लिए नीलामी और उसके नतीजे तुरंत बंद हो जाएँगे। इसे वापस नहीं किया जा सकता।",
+              )}
+            </p>
+          )}
+          <ErrorText text={error} />
+          <button
+            className={
+              "primary " +
+              (["finish", "reverse", "expire"].includes(kind) ? "red" : "")
+            }
+            disabled={busy || (kind === "invite" && !pool.length)}
+          >
+            {kind === "settings" ? t("Save changes", "बदलाव सहेजें") : title}
+          </button>
+        </form>
+      </Modal>
+      {adding && (
+        <MemberForm
+          close={() => add(false)}
+          refresh={refresh}
+          onAdded={(id) => select([...pool, id])}
+        />
+      )}
+    </>
+  );
+}
+
+export function Tools({ room, act }) {
+  const t = useText();
+  return (
+    <section className="panel inside">
+      <h2>{t("Host controls", "संचालक के विकल्प")}</h2>
+      <div className="toolgrid">
+        {[
+          [Timer, "extend", t("Add time", "समय बढ़ाएँ")],
+          [UserPlus, "invite", t("Add members", "सदस्य जोड़ें")],
+          [Settings2, "settings", t("Settings", "सेटिंग")],
+          [Square, "finish", t("End auction", "नीलामी समाप्त करें")],
+        ].map(([Icon, key, text]) => (
+          <button
+            onClick={() => act({ kind: key })}
+            key={key}
+            className={"secondary " + (key === "finish" ? "danger" : "")}
+          >
+            <Icon />
+            {text}
+          </button>
+        ))}
+      </div>
+      <small>
+        {room.buffer
+          ? t(
+              "Each bid adds " + room.buffer + "s.",
+              "हर बोली पर " + room.buffer + " सेकंड बढ़ेंगे।",
+            )
+          : t("Bid buffer off.", "अतिरिक्त समय बंद है।")}{" "}
+        {room.hidden
+          ? t("Names hidden from members.", "सदस्यों से नाम छिपे हैं।")
+          : t("Names visible.", "नाम दिख रहे हैं।")}
+      </small>
+    </section>
+  );
+}
+export function Waiting({ room }) {
+  const t = useText(),
+    { busy, error, run } = useTask();
+  function decide(entry, decision) {
+    run(() =>
+      api(pathFor(room.token) + "/entry/" + entry.key + "/" + decision, {}),
+    );
+  }
+  if (!room.waiting.length) return null;
+  return (
+    <section className="panel inside stack">
+      <h2 className="row">
+        <UserCheck />
+        {t("Waiting room", "प्रतीक्षा कक्ष")}
+      </h2>
+      <p>
+        {t("Confirm each code before approving.", "अनुमति देने से पहले कोड जाँचें।")}
+      </p>
+      {room.waiting.map((w) => {
+        const m = room.pool.find((p) => p.id === w.member);
+        return (
+          <div className="calc" key={w.key}>
+            <div className="between">
+              <b>{m.name}</b>
+              <b>{w.code}</b>
+            </div>
+            <small>+91 {m.phone}</small>
+            <div className="fields mt-3">
+              <button
+                disabled={busy}
+                className="primary"
+                onClick={() => decide(w, "approved")}
+              >
+                {t("Approve", "स्वीकार करें")}
+              </button>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => decide(w, "rejected")}
+              >
+                {t("Reject", "अस्वीकार करें")}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <ErrorText text={error} />
+    </section>
+  );
+}
+export function History({ room, act, host, active }) {
+  const t = useText(),
+    [log, show] = useState(false);
+  const valid = room.bids.filter((b) => !b.reversed_at);
+  const leading = valid[0];
+  const eventName = (e) =>
+    ({
+      invite: t(
+        e.detail.count + " members added",
+        e.detail.count + " सदस्य जोड़े गए",
+      ),
+      settings:
+        t("Settings updated", "सेटिंग बदली गई") +
+        " · +" +
+        e.detail.buffer +
+        t("s per bid", " सेकंड प्रति बोली") +
+        " · " +
+        (e.detail.hidden
+          ? t("Names hidden", "नाम छिपे")
+          : t("Names visible", "नाम दिखे")),
+      finish: t("Ended by host", "संचालक ने नीलामी समाप्त की"),
+      reverse:
+        t("Reversed bid", "बोली रद्द हुई") + " · " + money(e.detail.amount),
+      extend:
+        t("Time added", "समय बढ़ाया गया") +
+        " · +" +
+        e.detail.seconds +
+        t("s", " सेकंड"),
+    })[e.kind];
+  return (
+    <section className="panel history">
+      <div className="between sectionhead">
+        <h2>
+          {t("Bid history", "बोली का इतिहास")}{" "}
+          <span className="count">{valid.length}</span>
+        </h2>
+        <button className="textbtn" onClick={() => show(!log)}>
+          {log
+            ? t("Show bids", "बोलियाँ दिखाएँ")
+            : t("Host activity", "संचालक की गतिविधि")}
+        </button>
+      </div>
+      {log ? (
+        room.events.length ? (
+          room.events.map((e, i) => (
+            <div key={i} className="listrow">
+              <div className="grow">{eventName(e)}</div>
+              <small>{clock(e.at)}</small>
+            </div>
+          ))
+        ) : (
+          <p className="empty">
+            {t("No host changes yet.", "अभी तक कोई बदलाव नहीं।")}
+          </p>
+        )
+      ) : (
+        <>
+          {!room.bids.length && (
+            <p className="empty">{t("No bids placed.", "कोई बोली नहीं लगी।")}</p>
+          )}
+          {room.bids.map((b) => {
+            const m = room.pool.find((p) => p.id === b.member);
+            return (
+              <div
+                className={
+                  "bidrow " +
+                  (b.reversed_at ? "reversed" : leading === b ? "highest" : "")
+                }
+                key={b.id}
+              >
+                <span className="number">#{m.number}</span>
+                <div className="grow">
+                  <b>
+                    {m.name}
+                    {m.id === room.me ? t(" (you)", " (आप)") : ""}
+                  </b>
+                  <small>
+                    {clock(b.at)}
+                    {b.buffer ? " · +" + b.buffer + t("s", " से") : ""}
+                  </small>
+                  {b.reversed_at && (
+                    <small className="danger">
+                      {t("Reversed", "रद्द")} · {clock(b.reversed_at)}{" "}
+                      {b.reason && "· " + b.reason}
+                    </small>
+                  )}
+                </div>
+                <div className="right">
+                  <b>{money(b.amount)}</b>
+                  <small>
+                    {b.reversed_at
+                      ? ""
+                      : leading === b
+                        ? active
+                          ? t("Leading", "सबसे आगे")
+                          : t("Winning bid", "विजयी बोली")
+                        : "+" + money(b.increase)}
+                  </small>
+                </div>
+                {host && active && (
+                  <div>
+                    {!b.reversed_at && (
+                      <button
+                        className="icon"
+                        title={t("Reverse bid", "बोली रद्द करें")}
+                        aria-label={
+                          t("Reverse bid", "बोली रद्द करें") + " " + b.amount
+                        }
+                        onClick={() => act({ kind: "reverse", bid: b })}
+                      >
+                        <Undo2 />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </section>
+  );
+}

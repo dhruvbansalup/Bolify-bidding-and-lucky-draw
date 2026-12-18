@@ -1,0 +1,129 @@
+"""Fix the round and commit a backup before accepting any contributions."""
+
+import hashlib
+import secrets
+import time
+
+import httpx
+from sqlalchemy import select
+
+from .models import Auction, db, leader
+
+CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
+GENESIS = 1692803367
+RELAYS = ["https://api.drand.sh", "https://drand.cloudflare.com"]
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def prepare(now):
+    seed = secrets.token_hex(32)
+    cutoff = now + 15
+    # Quicknet round 1 is at genesis. Wait at least 3s AFTER the last input.
+    number = int((cutoff - GENESIS) // 3) + 3
+    return dict(
+        cutoff=cutoff,
+        round=number,
+        release=GENESIS + 3 * (number - 1),
+        seed=seed,
+        commitment=digest(seed.encode()),
+        inputs={},
+        path=f"/{CHAIN}/public/{number}",
+    )
+
+
+def beacon(draw):
+    for relay in RELAYS:
+        try:
+            response = httpx.get(relay + draw["path"], timeout=2.5)
+            response.raise_for_status()
+            data = response.json()
+            signature = bytes.fromhex(data["signature"])
+            if (
+                data["round"] == draw["round"]
+                and len(signature) == 48
+                and digest(signature) == data["randomness"]
+            ):
+                return data["randomness"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def settle(a, winner, total, now, receipt=None):
+    a.status = "ENDED"
+    a.result = dict(
+        winner=winner,
+        total=total,
+        surplus=total - a.minimum,
+        payout=a.value - total,
+        receipt=receipt,
+        finished=now,
+    )
+
+
+def finish_bidding(s, a, now):
+    bid = leader(s, a.token)
+    if bid:
+        settle(a, bid.member, bid.amount, now)
+    else:
+        a.status = "LUCKY_DRAW"
+        a.draw = prepare(now)
+        a.expiry = max(a.expiry, now + 90)
+
+
+def advance(token):
+    with db(True) as s:
+        a = s.get(Auction, token, with_for_update=True)
+        now = time.time()
+        if not a or a.status == "EXPIRED":
+            return
+        if now >= a.expiry:
+            a.status = "EXPIRED"
+            return
+        if a.status == "ACTIVE" and now >= a.end:
+            finish_bidding(s, a, now)
+            return
+        if a.status != "LUCKY_DRAW" or now < a.draw["release"] + 0.5:
+            return
+        draw = a.draw
+    # No database locks during network requests.
+    random = beacon(draw)
+    with db(True) as s:
+        a = s.get(Auction, token, with_for_update=True)
+        if a.status != "LUCKY_DRAW" or a.result or time.time() >= a.expiry:
+            return
+        source = random or draw["seed"]
+        external = int(source[-6:], 16)
+        crowd = sum(draw["inputs"].values())
+        index = (external + crowd) % len(a.pool)
+        receipt = dict(
+            source="drand" if random else "seed",
+            random=source,
+            external=external,
+            crowd=crowd,
+            slot=index + 1,
+            inputs=draw["inputs"],
+        )
+        settle(a, a.pool[index], a.minimum, time.time(), receipt)
+
+
+def tick():
+    now = time.time()
+    with db() as s:
+        tokens = s.scalars(
+            select(Auction.token).where(
+                (Auction.status != "EXPIRED")
+                & (
+                    (Auction.expiry <= now)
+                    | (
+                        (Auction.status.in_(["ACTIVE", "LUCKY_DRAW"]))
+                        & (Auction.end <= now)
+                    )
+                )
+            )
+        ).all()
+    for token in tokens:
+        advance(token)

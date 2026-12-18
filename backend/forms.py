@@ -1,0 +1,46 @@
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Form(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class Credentials(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+    name: str = Field(default="", max_length=48)
+    setup: bool = False
+
+
+class Person(Form):
+    name: str = Field(min_length=1, max_length=48)
+    phone: str = Field(pattern=r"^[0-9]{10}$")
+
+
+class NewAuction(Form):
+    name: str = Field(min_length=1, max_length=72)
+    value: int = Field(gt=0, le=1000000000)
+    minimum: int = Field(ge=0)
+    step: int = Field(gt=0)
+    seconds: int = Field(ge=10, le=86400)
+    keep: int = Field(ge=1, le=1440)
+    pool: list[int] = Field(min_length=1, max_length=200)
+
+    group_id: int | None = None
+    hidden: bool = False
+    buffer: int = Field(default=0, ge=0, le=600)
+
+
+class Login(Form):
+    phone: str = Field(pattern=r"^[0-9]{10}$")
+    pin: str | None = Field(None, pattern=r"^[0-9]{4}$")
+
+
+class Offer(Form):
+    amount: int = Field(strict=True, gt=0, le=1000000000)
+    key: UUID
+
+
+class Number(Form):
+    number: int = Field(strict=True, ge=1, le=99)

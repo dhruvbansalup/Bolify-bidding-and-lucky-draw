@@ -1,0 +1,347 @@
+@font-face {
+  font-family: Devanagari;
+  src: url("@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  font-family: Inter, Devanagari, Arial, sans-serif;
+}
+:lang(hi) :is(h1, h2, h3, .eyebrow) {
+  font-family: Manrope, Devanagari, sans-serif;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+:lang(hi) button {
+  line-height: 1.5;
+}
+:lang(hi) .eyebrow {
+  font-size: 15px;
+}
+:lang(hi) .authform h1 {
+  font-size: clamp(29px, 3vw, 41px);
+}
+.language {
+  border: 1px solid var(--line);
+  border-radius: 25px;
+  padding: 8px 14px;
+  background: white;
+  color: var(--green);
+  font-size: 14px;
+  min-height: 41px;
+  gap: 7px;
+}
+.language:hover {
+  background: var(--light);
+}
+.account {
+  gap: 22px;
+}
+.formside > .language {
+  position: absolute;
+  right: 5%;
+  top: 3%;
+}
+.groupHeading {
+  margin: 32px 0 16px;
+}
+.groupRow {
+  padding-block: 22px;
+}
+.groupRow:first-child {
+  border: 0;
+}
+.blank {
+  padding: 65px 20px;
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  text-align: center;
+}
+.blank > svg {
+  width: 42px;
+  height: 42px;
+  color: var(--green);
+}
+.blank p {
+  max-width: 430px;
+  margin-bottom: 8px;
+}
+.ruleInputs {
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  display: grid;
+  gap: 12px;
+}
+.ruleInputs input[type="number"] {
+  width: 85px;
+  min-height: 40px;
+  margin: 0;
+  padding: 7px 10px;
+}
+.ruleInputs input[role="switch"] {
+  appearance: none;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  flex: none;
+  background: #a7b7b2;
+  border-radius: 30px;
+  position: relative;
+  transition: background 0.2s;
+}
+.ruleInputs input[role="switch"]:before {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  top: 3px;
+  left: 3px;
+  transition: transform 0.2s;
+}
+.ruleInputs input[role="switch"]:checked {
+  background: var(--green);
+}
+.ruleInputs input[role="switch"]:checked:before {
+  transform: translateX(20px);
+}
+.toolgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 16px 0;
+}
+.toolgrid button {
+  padding: 10px 5px;
+  gap: 7px;
+}
+.toolgrid button:first-child {
+  background: #eaf8f0;
+  color: var(--green);
+  border-color: #c9ebda;
+}
+.toolgrid .danger {
+  background: #fff7f4;
+  border-color: #f9ded6;
+}
+.number,
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 650;
+  color: #44645a;
+  background: #eef4f0;
+  border-radius: 12px;
+  font-size: 14px;
+  min-width: 40px;
+  height: 38px;
+  padding: 5px;
+  flex-shrink: 0;
+}
+.count {
+  height: 24px;
+  min-width: 26px;
+  margin-left: 5px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+.bidrow {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding: 16px 22px;
+  gap: 14px;
+}
+.bidrow > .grow {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bidrow .right {
+  text-align: right;
+  flex: none;
+}
+.bidrow .right b {
+  font-size: 17px;
+}
+.bidrow > .right + div {
+  width: 36px;
+  flex: none;
+}
+.highest {
+  background: #f2fbf6;
+}
+.highest .number {
+  background: #d1f4df;
+  color: #00644b;
+}
+.highest .right small {
+  color: var(--green);
+  font-weight: 650;
+}
+.reversed b {
+  color: #73837c;
+}
+.reversed .right b {
+  text-decoration: line-through;
+}
+.mobileTools,
+.desktopTools:empty {
+  display: none;
+}
+.desktopTools {
+  display: grid;
+  gap: 18px;
+}
+.policy {
+  margin: 0 4px;
+}
+select {
+  max-width: 100%;
+}
+.groupRow .grow {
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  .account {
+    gap: 10px;
+  }
+  nav {
+    gap: 12px;
+  }
+  .profile span:last-child {
+    display: none;
+  }
+  .toolgrid button {
+    font-size: 13px;
+  }
+  .toolgrid svg {
+    width: 16px;
+  }
+}
+@media (max-width: 730px) {
+  .desktopTools {
+    display: none;
+  }
+  .mobileTools:not(:empty) {
+    display: grid;
+    gap: 16px;
+  }
+  .art .brand {
+    top: calc(50% - 18px);
+  }
+  .formside > .language {
+    top: -53px;
+    right: auto;
+    left: 6%;
+    background: #fff1;
+    color: white;
+    border-color: #fff5;
+    min-height: 35px;
+    padding: 5px 13px;
+  }
+  .language {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 6px 11px;
+  }
+  .account .profile {
+    margin: 10px 0;
+  }
+  .top nav {
+    gap: 5px;
+  }
+  .top nav button {
+    gap: 6px;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .top nav button svg {
+    width: 17px;
+  }
+  .groupRow {
+    flex-wrap: wrap;
+  }
+  .groupRow .grow {
+    flex-basis: 70%;
+  }
+  .groupRow .row {
+    width: 100%;
+  }
+  .groupRow .row button {
+    flex: 1;
+  }
+  .groupHeading h2 {
+    font-size: 17px;
+  }
+  .groupHeading button {
+    font-size: 13px;
+  }
+  .bidrow {
+    padding: 14px 12px;
+    gap: 8px;
+  }
+  .bidrow .number {
+    min-width: 30px;
+    height: 32px;
+    font-size: 12px;
+  }
+  .bidrow .right b {
+    font-size: 15px;
+  }
+  .bidrow .grow b {
+    font-size: 14px;
+  }
+  .bidrow small {
+    font-size: 12px;
+  }
+  .history .sectionhead {
+    padding: 13px;
+  }
+  .history h2 {
+    font-size: 17px;
+  }
+  .history button {
+    font-size: 13px;
+  }
+  .formside {
+    padding-top: 25px;
+  }
+  .ruleInputs small {
+    font-size: 12px;
+  }
+  .roomtitle button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .mobileTools .toolgrid {
+    margin-block: 12px;
+  }
+  .score .row {
+    overflow-wrap: anywhere;
+  }
+  .pageHeading p {
+    max-width: 175px;
+  }
+}
+@media (max-width: 400px) {
+  .top nav button svg {
+    display: none;
+  }
+  .groupRow .row button {
+    font-size: 13px;
+  }
+  .history .count {
+    display: none;
+  }
+  .toolgrid button {
+    font-size: 12px;
+  }
+  .profile span:first-child {
+    width: 32px;
+    height: 32px;
+  }
+}

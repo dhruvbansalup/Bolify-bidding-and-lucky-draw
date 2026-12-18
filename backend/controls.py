@@ -1,0 +1,112 @@
+"""Host changes are serialized on the room row alongside bids and automatic closing."""
+
+import time
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Body, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+
+from .draw import finish_bidding
+from .groups import valid_members
+from .models import Bid, Event, Rules, db
+from .rooms import get_room
+from .security import authorize, check
+
+router = APIRouter()
+
+
+class Change(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    key: UUID
+
+
+class Extend(Change):
+    kind: Literal["extend"]
+    seconds: int = Field(ge=1, le=86400)
+
+
+class Invite(Change):
+    kind: Literal["invite"]
+    members: list[int] = Field(min_length=1, max_length=200)
+
+
+class Reverse(Change):
+    kind: Literal["reverse"]
+    bid_id: int
+    reason: str = Field(min_length=1, max_length=140)
+
+
+class Settings(Change):
+    kind: Literal["settings"]
+    hidden: bool
+    buffer: int = Field(ge=0, le=600)
+
+
+class Finish(Change):
+    kind: Literal["finish"]
+
+
+@router.post("/api/rooms/{token}/control")
+def change_room(
+    token: str,
+    req: Request,
+    data: Annotated[
+        Extend | Invite | Reverse | Settings | Finish, Body(discriminator="kind")
+    ],
+):
+    with db(True) as s:
+        authorize(s, req, True)
+        a = get_room(s, token, True)
+        existing = s.scalar(
+            select(Event).where(Event.token == token, Event.request_id == str(data.key))
+        )
+        if existing:
+            check(existing.kind == data.kind, "Request already used.", 409)
+            return {"ok": True}
+        now = time.time()
+        check(a.status == "ACTIVE" and now < a.end, "Bidding has closed.", 409)
+        details = {}
+        if isinstance(data, Extend):
+            a.end += data.seconds
+            a.expiry += data.seconds
+            details = {"seconds": data.seconds}
+        elif isinstance(data, Invite):
+            pool = valid_members(s, data.members)
+            check(not set(pool).intersection(a.pool), "Already invited.", 409)
+            check(len(pool) + len(a.pool) <= 200, "Room limit reached.", 409)
+            a.pool = [*a.pool, *pool]
+            details = {"count": len(pool)}
+        elif isinstance(data, Reverse):
+            bid = s.get(Bid, data.bid_id)
+            check(
+                bid and bid.token == token and bid.reversed_at is None,
+                "Bid already reversed or missing.",
+                409,
+            )
+            bid.reversed_at = now
+            bid.reason = data.reason
+            details = {"bid": bid.id, "amount": bid.amount}
+        elif isinstance(data, Settings):
+            rules = s.get(Rules, token)
+            if not rules:
+                rules = Rules(token=token)
+                s.add(rules)
+            rules.hidden = data.hidden
+            rules.buffer = data.buffer
+            details = {"hidden": data.hidden, "buffer": data.buffer}
+        elif isinstance(data, Finish):
+            a.expiry = now + (a.expiry - a.end)
+            a.end = now
+            finish_bidding(s, a, now)
+        s.add(
+            Event(
+                token=token,
+                kind=data.kind,
+                detail=details,
+                request_id=str(data.key),
+                at=now,
+            )
+        )
+        return {"ok": True}
