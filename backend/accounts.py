@@ -4,9 +4,10 @@ import time
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import delete, select
 
+from .db import db
 from .forms import Credentials, Login, Person
 from .groups import group_json
-from .models import Auction, Device, Entry, Group, Host, Member, db
+from .models import Auction, Device, Entry, Group, Host, Member
 from .rooms import get_room, summary
 from .security import (
     attempts,
@@ -40,9 +41,7 @@ def home(req: Request):
                 .order_by(Auction.start.desc())
             )
         ]
-        groups = [
-            group_json(g) for g in s.scalars(select(Group).order_by(Group.normalized))
-        ]
+        groups = [group_json(g) for g in s.scalars(select(Group).order_by(Group.normalized))]
         return dict(
             host=user.name,
             members=members,

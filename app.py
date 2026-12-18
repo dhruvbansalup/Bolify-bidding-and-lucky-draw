@@ -9,8 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
 from backend import accounts, auctions, controls, groups, live
+from backend.db import db, initialize
 from backend.draw import tick
-from backend.models import db, initialize
 from backend.rooms import get_room
 from backend.security import same_site
 
@@ -26,7 +26,7 @@ async def worker():
 
 @asynccontextmanager
 async def lifespan(app):
-    initialize()
+    await asyncio.to_thread(initialize)
     task = asyncio.create_task(worker())
     yield
     task.cancel()
@@ -54,9 +54,7 @@ async def headers(req, call):
 
 @app.exception_handler(IntegrityError)
 async def conflict(request, exc):
-    return JSONResponse(
-        {"detail": "This record already exists. Refresh and try again."}, 409
-    )
+    return JSONResponse({"detail": "This record already exists. Refresh and try again."}, 409)
 
 
 dist = Path(__file__).parent / "dist"

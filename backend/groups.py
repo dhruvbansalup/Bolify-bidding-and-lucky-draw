@@ -4,7 +4,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from .models import Group, Member, db
+from .db import db
+from .models import Group, Member
 from .security import authorize, check
 
 router = APIRouter(prefix="/api/groups")
@@ -20,8 +21,7 @@ def valid_members(s, ids):
     pool = sorted(set(ids))
     check(
         len(pool) == len(ids)
-        and len(s.scalars(select(Member.id).where(Member.id.in_(pool))).all())
-        == len(pool),
+        and len(s.scalars(select(Member.id).where(Member.id.in_(pool))).all()) == len(pool),
         "Check the member list.",
         400,
     )
@@ -35,12 +35,10 @@ def group_json(g):
 def save(s, g, data):
     key = data.name.casefold()
     existing = s.scalar(select(Group).where(Group.normalized == key))
-    check(
-        not existing or existing.id == g.id, "That group name is already in use.", 409
-    )
+    check(not existing or existing.id == g.id, "That group name is already in use.", 409)
     g.name = data.name
     g.normalized = key
-    g.members = valid_members(s, data.members)
+    g.replace_members(valid_members(s, data.members))
     s.add(g)
     s.flush()
     return group_json(g)

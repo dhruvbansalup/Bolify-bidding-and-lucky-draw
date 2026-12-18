@@ -6,9 +6,7 @@ from .security import authorize, check
 
 def get_room(s, token, write=False):
     a = s.get(Auction, token, with_for_update=write)
-    check(
-        a and a.status != "EXPIRED" and time.time() < a.expiry, "Link unavailable", 410
-    )
+    check(a and a.status != "EXPIRED" and time.time() < a.expiry, "Link unavailable", 410)
     return a
 
 

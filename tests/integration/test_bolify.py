@@ -7,11 +7,11 @@ from fastapi.testclient import TestClient
 
 import app
 from backend import draw
-from backend.models import Auction, Base, db, engine
+from backend.db import db
+from backend.models import Auction
 
 
 def test_bolify(monkeypatch):
-    Base.metadata.create_all(engine)
     host, ana, ravi, outsider = [TestClient(app.app) for _ in range(4)]
     assert host.get("/api/home").json()["setup"]
     assert (
@@ -47,16 +47,11 @@ def test_bolify(monkeypatch):
     assert outsider.get(path).status_code == 401
     assert outsider.get(path + "?host=true").status_code == 401
     assert (
-        outsider.post(
-            path + "/join", json=dict(phone="9000000003", pin=c["pin"])
-        ).status_code
+        outsider.post(path + "/join", json=dict(phone="9000000003", pin=c["pin"])).status_code
         == 403
     )
     assert (
-        ana.post(
-            path + "/join", json=dict(phone="9000000001", pin=a["pin"])
-        ).status_code
-        == 200
+        ana.post(path + "/join", json=dict(phone="9000000001", pin=a["pin"])).status_code == 200
     )
     entry = ravi.post(path + "/join", json=dict(phone="9000000002")).json()
     assert host.get(path + "?host=true").json()["waiting"][0]["code"] == entry["code"]
@@ -96,11 +91,7 @@ def test_bolify(monkeypatch):
     assert ana.post(path + "/number", json={"number": 27}).status_code == 200
     assert ana.post(path + "/number", json={"number": 23}).status_code == 409
     state = ravi.get(path).json()["draw"]
-    assert (
-        "inputs" not in state
-        and "seed" not in state
-        and state["release"] > state["cutoff"]
-    )
+    assert "inputs" not in state and "seed" not in state and state["release"] > state["cutoff"]
     with db(True) as s:
         row = s.get(Auction, token)
         row.draw = {**row.draw, "cutoff": 0, "release": 0}
@@ -114,12 +105,9 @@ def test_bolify(monkeypatch):
     draw.advance(token)
     assert result == ravi.get(path).json()["result"]
     assert (
-        outsider.post(
-            path + "/join", json=dict(phone="9000000001", pin=a["pin"])
-        ).status_code
+        outsider.post(path + "/join", json=dict(phone="9000000001", pin=a["pin"])).status_code
         == 200
     )
     assert ana.get(path).status_code == 401
     assert host.post(path + "/expire").status_code == 200
     assert ravi.get(path).status_code == 410
-    engine.dispose()

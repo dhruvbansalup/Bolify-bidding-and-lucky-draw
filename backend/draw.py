@@ -7,7 +7,8 @@ import time
 import httpx
 from sqlalchemy import select
 
-from .models import Auction, db, leader
+from .db import db
+from .models import Auction, leader
 
 CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
 GENESIS = 1692803367
@@ -47,7 +48,7 @@ def beacon(draw):
                 and digest(signature) == data["randomness"]
             ):
                 return data["randomness"]
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        except httpx.HTTPError, ValueError, KeyError, TypeError:
             continue
     return None
 
@@ -118,10 +119,7 @@ def tick():
                 (Auction.status != "EXPIRED")
                 & (
                     (Auction.expiry <= now)
-                    | (
-                        (Auction.status.in_(["ACTIVE", "LUCKY_DRAW"]))
-                        & (Auction.end <= now)
-                    )
+                    | ((Auction.status.in_(["ACTIVE", "LUCKY_DRAW"])) & (Auction.end <= now))
                 )
             )
         ).all()

@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 import app
-from backend.models import initialize
 
 
 def key():
@@ -13,24 +12,18 @@ def key():
 
 
 def test_controls_and_accounts():
-    initialize()
     h, u, v, w = [TestClient(app.app) for _ in range(4)]
     assert h.post(
         "/api/host", json={"setup": True, "name": "Owner", "password": "password-test"}
     ).is_success
 
     def add(name, n):
-        return h.post(
-            "/api/members", json={"name": name, "phone": "800000000" + str(n)}
-        ).json()
+        return h.post("/api/members", json={"name": name, "phone": "800000000" + str(n)}).json()
 
     a, b, c = add("Meera", 1), add("Vinay", 2), add("Jai", 3)
     pool = [b["id"], c["id"]]
     group = h.post("/api/groups", json={"name": "Sunday", "members": pool}).json()
-    assert (
-        u.post("/api/groups", json={"name": "Other", "members": pool}).status_code
-        == 401
-    )
+    assert u.post("/api/groups", json={"name": "Other", "members": pool}).status_code == 401
     r = h.post(
         "/api/rooms",
         json=dict(
@@ -80,10 +73,7 @@ def test_controls_and_accounts():
     assert control("extend", seconds=90).is_success
     assert host()["end"] == r["end"] + 114
     assert host()["expiry"] == r["expiry"] + 114
-    assert (
-        u.post(path + "/control", json={"key": key(), "kind": "finish"}).status_code
-        == 401
-    )
+    assert u.post(path + "/control", json={"key": key(), "kind": "finish"}).status_code == 401
     assert control(
         "reverse", bid_id=host()["bids"][0]["id"], reason="Vinay entered wrong amount"
     ).is_success

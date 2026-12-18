@@ -1,15 +1,15 @@
 import hashlib
-import os
 import secrets
 import time
 from collections import defaultdict
-from pathlib import Path
 from threading import Lock
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import delete, or_
 
+from .config import settings
 from .models import Device, Host, Member
 
 
@@ -21,9 +21,7 @@ def check(condition, message="You don't have access to this room.", code=403):
 def hash_password(value, salt=None):
     salt = salt or secrets.token_hex(16)
     return (
-        salt
-        + ":"
-        + hashlib.scrypt(value.encode(), salt=salt.encode(), n=2**14, r=8, p=1).hex()
+        salt + ":" + hashlib.scrypt(value.encode(), salt=salt.encode(), n=2**14, r=8, p=1).hex()
     )
 
 
@@ -31,16 +29,7 @@ def matches(value, encoded):
     return secrets.compare_digest(hash_password(value, encoded.split(":")[0]), encoded)
 
 
-def secret():
-    if os.getenv("BOLIFY_SECRET"):
-        return os.environ["BOLIFY_SECRET"]
-    file = Path(".bolify-key")
-    if not file.exists():
-        file.write_text(secrets.token_urlsafe(48))
-    return file.read_text().strip()
-
-
-signer = URLSafeTimedSerializer(secret(), salt="bolify-v1")
+signer = URLSafeTimedSerializer(settings.signing_key(), salt="bolify-v1")
 age = 90 * 86400
 attempts = defaultdict(list)
 lock = Lock()
@@ -93,9 +82,7 @@ def issue(res, req, user, host=False, s=None):
     device = device_id(req) or secrets.token_urlsafe(32)
     account = f"{role}:{user.id}"
     sid = secrets.token_urlsafe(20)
-    s.execute(
-        delete(Device).where(or_(Device.device == device, Device.account == account))
-    )
+    s.execute(delete(Device).where(or_(Device.device == device, Device.account == account)))
     s.add(Device(device=device, account=account, session=sid, issued=time.time()))
     user.version += 1
     if not host:
@@ -105,7 +92,7 @@ def issue(res, req, user, host=False, s=None):
         max_age=age,
         httponly=True,
         samesite="lax",
-        secure=req.url.scheme == "https" or os.getenv("SECURE_COOKIE") == "1",
+        secure=req.url.scheme == "https" or settings.secure_cookie,
     )
     res.set_cookie("bolify", value, **options)
     res.set_cookie("bolify_device", signer.dumps(device, salt="device"), **options)
@@ -113,9 +100,6 @@ def issue(res, req, user, host=False, s=None):
     for old in ("host", "member"):
         if old in req.cookies:
             res.delete_cookie(old)
-
-
-from urllib.parse import urlsplit
 
 
 def same_site(req):

@@ -4,7 +4,8 @@ import time
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
-from .models import Bid, Entry, Event, Member, Rules, db
+from .db import db
+from .models import Bid, Entry, Event, Member, Rules
 from .rooms import get_room, participant, summary
 from .security import authorize, same_site
 
@@ -19,14 +20,12 @@ def snapshot(token, req, host):
         rules = s.get(Rules, token)
         hidden = bool(rules and rules.hidden)
         masked = hidden and not host and a.status == "ACTIVE"
-        numbers = {i: n for n, i in enumerate(a.pool, 1)}
+        numbers = {p.member_id: p.slot for p in a.participants}
 
         def identity(i):
             return numbers[i] if masked else i
 
-        members = {
-            m.id: m for m in s.scalars(select(Member).where(Member.id.in_(a.pool)))
-        }
+        members = {m.id: m for m in s.scalars(select(Member).where(Member.id.in_(a.pool)))}
         pool = []
         for i in a.pool:
             m = members[i]
@@ -128,7 +127,7 @@ async def live(ws: WebSocket, token: str, host: bool = False):
                 pass
     except HTTPException as exc:
         await ws.close(4410 if exc.status_code == 410 else 4403)
-    except (WebSocketDisconnect, RuntimeError):
+    except WebSocketDisconnect, RuntimeError:
         pass
     finally:
         if key:
@@ -156,5 +155,5 @@ async def session_guard(ws: WebSocket):
                 await asyncio.to_thread(validate)
     except HTTPException:
         await ws.close(4403)
-    except (WebSocketDisconnect, RuntimeError):
+    except WebSocketDisconnect, RuntimeError:
         pass

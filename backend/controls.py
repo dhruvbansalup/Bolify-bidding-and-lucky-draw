@@ -8,9 +8,10 @@ from fastapi import APIRouter, Body, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
+from .db import db
 from .draw import finish_bidding
 from .groups import valid_members
-from .models import Bid, Event, Rules, db
+from .models import Bid, Event, Rules
 from .rooms import get_room
 from .security import authorize, check
 
@@ -52,9 +53,7 @@ class Finish(Change):
 def change_room(
     token: str,
     req: Request,
-    data: Annotated[
-        Extend | Invite | Reverse | Settings | Finish, Body(discriminator="kind")
-    ],
+    data: Annotated[Extend | Invite | Reverse | Settings | Finish, Body(discriminator="kind")],
 ):
     with db(True) as s:
         authorize(s, req, True)
@@ -76,7 +75,7 @@ def change_room(
             pool = valid_members(s, data.members)
             check(not set(pool).intersection(a.pool), "Already invited.", 409)
             check(len(pool) + len(a.pool) <= 200, "Room limit reached.", 409)
-            a.pool = [*a.pool, *pool]
+            a.invite(pool)
             details = {"count": len(pool)}
         elif isinstance(data, Reverse):
             bid = s.get(Bid, data.bid_id)

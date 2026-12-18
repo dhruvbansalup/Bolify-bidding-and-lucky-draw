@@ -1,26 +1,20 @@
-import os
-from contextlib import contextmanager
-
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Column,
     Float,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     UniqueConstraint,
-    create_engine,
-    inspect,
     select,
-    text,
 )
-from sqlalchemy.orm import Session, declarative_base
+from sqlalchemy.orm import relationship
 
-url = os.getenv("DATABASE_URL", "sqlite:///bolify.db")
-if url.startswith("postgresql://"):
-    url = url.replace("postgresql://", "postgresql+psycopg://", 1)
-engine = create_engine(url, pool_pre_ping=True)
-Base = declarative_base()
+from .db import Base
 
 
 class Host(Base):
@@ -48,13 +42,42 @@ class Auction(Base):
     value = Column(Integer)
     minimum = Column(Integer)
     step = Column(Integer)
-    pool = Column(JSON)
+    participants = relationship(
+        "Participant",
+        order_by="Participant.slot",
+        lazy="selectin",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def pool(self):
+        return [p.member_id for p in self.participants]
+
+    def invite(self, member_ids):
+        offset = len(self.participants)
+        self.participants.extend(
+            Participant(member_id=mid, slot=n) for n, mid in enumerate(member_ids, offset + 1)
+        )
+
     start = Column(Float)
     end = Column(Float)
     expiry = Column(Float)
     status = Column(String, index=True)
     draw = Column(JSON, nullable=True)
     result = Column(JSON, nullable=True)
+
+
+class Participant(Base):
+    """Membership and public slot are fixed when a member joins a room."""
+
+    __tablename__ = "auction_members"
+    token = Column(String, ForeignKey("auctions.token", ondelete="CASCADE"), primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), primary_key=True)
+    slot = Column(Integer, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("token", "slot", name="uq_auction_slot"),
+        CheckConstraint("slot BETWEEN 1 AND 200", name="ck_slot_range"),
+    )
 
 
 class Bid(Base):
@@ -68,7 +91,23 @@ class Bid(Base):
     reversed_at = Column(Float, nullable=True)
     reason = Column(String, nullable=True)
     buffer = Column(Integer, default=0, nullable=False)
-    __table_args__ = (UniqueConstraint("token", "key"),)
+    __table_args__ = (
+        UniqueConstraint("token", "key"),
+        ForeignKeyConstraint(
+            ["token", "member"],
+            ["auction_members.token", "auction_members.member_id"],
+            name="fk_bid_invitation",
+        ),
+        Index("ix_bid_leader", "token", "reversed_at", "id"),
+        Index(
+            "uq_live_amount",
+            "token",
+            "amount",
+            unique=True,
+            sqlite_where=reversed_at.is_(None),
+            postgresql_where=reversed_at.is_(None),
+        ),
+    )
 
 
 class Group(Base):
@@ -76,7 +115,31 @@ class Group(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String, nullable=False)
     normalized = Column(String, nullable=False, unique=True)
-    members = Column(JSON, nullable=False)
+    links = relationship(
+        "GroupMember",
+        lazy="selectin",
+        order_by="GroupMember.member_id",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def members(self):
+        return [link.member_id for link in self.links]
+
+    def replace_members(self, member_ids):
+        existing = {link.member_id: link for link in self.links}
+        self.links = [
+            existing[mid] if mid in existing else GroupMember(member_id=mid)
+            for mid in member_ids
+        ]
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    group_id = Column(
+        Integer, ForeignKey("member_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    member_id = Column(Integer, ForeignKey("members.id"), primary_key=True)
 
 
 class Rules(Base):
@@ -120,36 +183,16 @@ class Entry(Base):
     code = Column(String)
     status = Column(String)
     until = Column(Float)
-
-
-@contextmanager
-def db(write=False):
-    with Session(engine, expire_on_commit=False) as s:
-        if write and engine.dialect.name == "sqlite":
-            s.execute(text("BEGIN IMMEDIATE"))
-        yield s
-        s.commit()
-
-
-def initialize():
-    """Keep the original ledger intact while allowing a reversed amount to be bid again."""
-    Base.metadata.create_all(engine)
-    with db(True) as s:
-        if s.get(Migration, "ledger-v2"):
-            return
-        if inspect(s.connection()).has_table("bids"):
-            s.execute(
-                text("""
-                INSERT INTO bid_ledger (token,member,amount,at,key,buffer)
-                SELECT token,member,amount,at,key,0 FROM bids ORDER BY id
-            """)
-            )
-        s.add(Migration(name="ledger-v2"))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["token", "member"],
+            ["auction_members.token", "auction_members.member_id"],
+            name="fk_entry_invitation",
+        ),
+    )
 
 
 def leader(s, token):
     return s.scalar(
-        select(Bid)
-        .where(Bid.token == token, Bid.reversed_at.is_(None))
-        .order_by(Bid.id.desc())
+        select(Bid).where(Bid.token == token, Bid.reversed_at.is_(None)).order_by(Bid.id.desc())
     )

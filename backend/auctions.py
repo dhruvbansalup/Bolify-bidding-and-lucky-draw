@@ -4,9 +4,10 @@ import time
 from fastapi import APIRouter, Request
 from sqlalchemy import select
 
+from .db import db
 from .forms import NewAuction, Number, Offer
 from .groups import valid_members
-from .models import Auction, Bid, Group, Rules, db, leader
+from .models import Auction, Bid, Group, Rules, leader
 from .rooms import get_room, participant, summary
 from .security import authorize, check
 
@@ -17,9 +18,7 @@ router = APIRouter()
 def create(data: NewAuction, req: Request):
     with db(True) as s:
         authorize(s, req, True)
-        group = (
-            s.get(Group, data.group_id, with_for_update=True) if data.group_id else None
-        )
+        group = s.get(Group, data.group_id, with_for_update=True) if data.group_id else None
         check(not data.group_id or group, "Group not found.", 404)
         pool = valid_members(s, data.pool)
         check(
@@ -39,12 +38,12 @@ def create(data: NewAuction, req: Request):
             value=data.value,
             minimum=data.minimum,
             step=data.step,
-            pool=pool,
             start=now,
             end=now + data.seconds,
             expiry=now + data.seconds + data.keep * 60,
             status="ACTIVE",
         )
+        a.invite(pool)
         s.add(a)
         s.add(
             Rules(
