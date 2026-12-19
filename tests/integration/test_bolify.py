@@ -16,7 +16,7 @@ def test_bolify(monkeypatch):
     assert host.get("/api/home").json()["setup"]
     assert (
         host.post(
-            "/api/host", json={"setup": True, "name": "H", "password": "local-test-pwd"}
+            "/api/host", json={"setup": True, "name": "H", "password": "local-test-pwd-long"}
         ).status_code
         == 200
     )

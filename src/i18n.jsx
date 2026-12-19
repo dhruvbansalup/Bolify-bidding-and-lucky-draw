@@ -38,6 +38,14 @@ export function LanguageButton() {
   );
 }
 const errors = {
+  "Passwords do not match.": "दोनों पासवर्ड मेल नहीं खाते।",
+  "Choose a different password.": "पुराने पासवर्ड से अलग पासवर्ड चुनें।",
+  "Use at least 15 characters.": "कम से कम 15 अक्षर दर्ज करें।",
+  "Host setup is restricted to the server.": "संचालक खाता सिर्फ़ सर्वर पर बनाया जा सकता है।",
+  "Auction changed. Refresh and try again.": "नीलामी बदल गई है। पेज फिर से खोलें।",
+  "Stop bidding first.": "पहले बोली रोकें।",
+  "Finish the auction first.": "पहले नीलामी समाप्त करें।",
+  "Confirm this action first.": "कृपया पहले पुष्टि करें।",
   "Confirm checkout first.": "कृपया पहले बोली रोकने की पुष्टि करें।",
   "Confirm your bid first.": "पहले अपनी बोली की पुष्टि करें।",
   "You have checked out of this auction.":

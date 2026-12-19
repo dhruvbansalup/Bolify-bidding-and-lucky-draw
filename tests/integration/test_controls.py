@@ -14,7 +14,7 @@ def key():
 def test_controls_and_accounts():
     h, u, v, w = [TestClient(app.app) for _ in range(4)]
     assert h.post(
-        "/api/host", json={"setup": True, "name": "Owner", "password": "password-test"}
+        "/api/host", json={"setup": True, "name": "Owner", "password": "controls-password-test"}
     ).is_success
 
     def add(name, n):
@@ -114,6 +114,6 @@ def test_controls_and_accounts():
     assert previous.get(path).status_code == 401
     assert login(h, b, 2).is_success
     assert "host" not in h.get("/api/home").json()
-    assert h.post("/api/host", json={"password": "password-test"}).is_success
+    assert h.post("/api/host", json={"password": "controls-password-test"}).is_success
     assert h.get(path).status_code == 401
     assert h.get(path + "?host=true").is_success

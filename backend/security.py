@@ -31,6 +31,7 @@ def matches(value, encoded):
 
 signer = URLSafeTimedSerializer(settings.signing_key(), salt="bolify-v1")
 age = 90 * 86400
+host_age = 12 * 3600
 attempts = defaultdict(list)
 lock = Lock()
 
@@ -51,7 +52,7 @@ def authorize(s, req, host=False, required=True):
     role = "host" if host else "member"
     try:
         kind, ident, version, sid = signer.loads(
-            req.cookies.get("bolify", ""), max_age=age, salt="session"
+            req.cookies.get("bolify", ""), max_age=host_age if host else age, salt="session"
         )
         if kind != role:
             raise BadData("Wrong account type")
@@ -68,6 +69,18 @@ def authorize(s, req, host=False, required=True):
     except BadData:
         pass
     check(not required, "Please sign in again.", 401)
+
+
+def verify_host(s, req, password):
+    # Serialize sensitive actions with password changes and new sign-ins.
+    s.get(Host, 1, with_for_update=True)
+    user = authorize(s, req, True)
+    key = "reauth:host"
+    limit(key)
+    check(matches(password, user.password), "Incorrect password.")
+    with lock:
+        attempts.pop(key, None)
+    return user
 
 
 def device_id(req):
@@ -89,7 +102,7 @@ def issue(res, req, user, host=False, s=None):
         user.login = time.time()
     value = signer.dumps([role, user.id, user.version, sid], salt="session")
     options = dict(
-        max_age=age,
+        max_age=host_age if host else age,
         httponly=True,
         samesite="lax",
         secure=req.url.scheme == "https" or settings.secure_cookie,

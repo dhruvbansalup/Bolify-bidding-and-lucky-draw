@@ -66,6 +66,14 @@ export function HostLogin({ setup, refresh }) {
               "अपनी नीलामी, समूह और सदस्य सँभालने के लिए साइन इन करें।",
             )}
       </p>
+      {location.hash === "#password-changed" && (
+        <p className="securityNotice" role="status">
+          {t(
+            "Password updated. Sign in with your new password.",
+            "पासवर्ड बदल गया। नए पासवर्ड से साइन इन करें।",
+          )}
+        </p>
+      )}
       <form onSubmit={submit} className="stack">
         {setup && (
           <label>
@@ -88,11 +96,11 @@ export function HostLogin({ setup, refresh }) {
               name="password"
               placeholder={
                 setup
-                  ? t("At least 8 characters", "कम से कम 8 अक्षर")
+                  ? t("At least 15 characters", "कम से कम 15 अक्षर")
                   : t("Enter your password", "पासवर्ड डालें")
               }
               type={show ? "text" : "password"}
-              minLength="8"
+              minLength={setup ? 15 : 8}
               maxLength="128"
               required
               autoComplete={setup ? "new-password" : "current-password"}

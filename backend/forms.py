@@ -13,6 +13,12 @@ class Credentials(BaseModel):
     setup: bool = False
 
 
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128, repr=False)
+    new_password: str = Field(min_length=15, max_length=128, repr=False)
+    confirm_password: str = Field(min_length=15, max_length=128, repr=False)
+
+
 class Person(Form):
     name: str = Field(min_length=1, max_length=48)
     phone: str = Field(pattern=r"^[0-9]{10}$")

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   UserPlus,
   BookUser,
+  KeyRound,
   LogOut,
   ArrowRightLeft,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   useTask,
 } from "./shared";
 import { Groups, Members, GroupForm, MemberForm } from "./accounts/Directory";
+import PasswordForm from "./accounts/PasswordForm";
 import Create from "./auction/Create";
 import { LanguageButton, useText } from "./i18n";
 
@@ -65,13 +67,15 @@ export function Top({ home, tab, go, name, switchUser }) {
             </span>
           </button>
         </div>
-        {menu && (
+        {menu === "password" && home && <PasswordForm close={() => open(false)} />}
+        {menu === true && (
           <Modal title={t("Account", "खाता")} close={() => open(false)}>
             <div className="stack">
               <div className="row">
                 <Avatar name={name} />
                 {name}
               </div>
+              {home && <button className="secondary" onClick={() => open("password")}><KeyRound />{t("Change password", "पासवर्ड बदलें")}</button>}
               {switchUser && (
                 <button
                   className="secondary"

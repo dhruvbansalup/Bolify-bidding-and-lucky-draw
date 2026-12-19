@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 
 from .config import settings
 from .db import db
-from .forms import Credentials, Login, Person
+from .forms import Credentials, Login, PasswordChange, Person
 from .groups import group_json
 from .models import Auction, Device, Entry, Group, Host, Member
 from .rooms import get_room, summary
@@ -19,6 +19,7 @@ from .security import (
     issue,
     limit,
     matches,
+    verify_host,
 )
 
 router = APIRouter()
@@ -64,6 +65,7 @@ def host_login(data: Credentials, req: Request, res: Response):
                 settings.environment != "production", "Host setup is restricted to the server."
             )
             check(not h, "The host is already set up. Sign in instead.", 409)
+            check(len(data.password.strip()) >= 15, "Use at least 15 characters.", 422)
             check(data.name.strip(), "Enter a host name.", 400)
             h = Host(
                 id=1,
@@ -76,6 +78,20 @@ def host_login(data: Credentials, req: Request, res: Response):
             check(h and matches(data.password, h.password), "Incorrect password.")
         issue(res, req, h, True, s)
         attempts.pop(key, None)
+    return {"ok": True}
+
+
+@router.post("/api/host/password")
+def change_password(data: PasswordChange, req: Request, res: Response):
+    with db(True) as s:
+        user = verify_host(s, req, data.current_password)
+        check(data.new_password == data.confirm_password, "Passwords do not match.", 422)
+        check(len(data.new_password.strip()) >= 15, "Use at least 15 characters.", 422)
+        check(data.new_password != data.current_password, "Choose a different password.", 422)
+        user.password = hash_password(data.new_password)
+        user.version += 1
+        s.execute(delete(Device).where(Device.account == f"host:{user.id}"))
+    res.delete_cookie("bolify")
     return {"ok": True}
 
 

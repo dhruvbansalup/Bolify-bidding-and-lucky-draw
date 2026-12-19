@@ -10,8 +10,8 @@ from .security import hash_password
 
 
 def create_host(name: str, password: str):
-    if not 1 <= len(name.strip()) <= 48 or not 8 <= len(password) <= 128:
-        raise ValueError("Use a name of 1–48 characters and a password of 8–128 characters.")
+    if not 1 <= len(name.strip()) <= 48 or len(password.strip()) < 15 or len(password) > 128:
+        raise ValueError("Use a name of 1–48 characters and a password of 15–128 characters.")
     with db(True) as session:
         if session.get(Host, 1):
             raise ValueError("The host has already been created.")

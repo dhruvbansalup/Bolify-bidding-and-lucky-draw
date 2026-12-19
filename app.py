@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
@@ -51,6 +52,12 @@ async def headers(req, call):
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["X-Content-Type-Options"] = "nosniff"
     return res
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+    # Validation details can contain submitted passwords, PINs and phone numbers.
+    return JSONResponse({"detail": "Check your entries and try again."}, 422)
 
 
 @app.exception_handler(IntegrityError)
