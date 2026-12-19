@@ -4,6 +4,7 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | /clock | Server time in Unix seconds as now for draw synchronization |
 | GET | /home | Host setup state or signed-in dashboard with members, groups and unexpired rooms |
 | POST | /host | Local setup with name, password and setup=true. Production requires terminal setup. Sign in with password only. |
 | POST | /host/password | Current host session and current_password, new_password, confirm_password. Success revokes the host login. |
@@ -19,6 +20,7 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 | POST | /rooms/{token}/join | Phone plus PIN or phone alone for approval |
 | POST | /rooms/{token}/entry/{key}/{action} | Host uses approved or rejected. Waiting client uses check |
 | POST | /rooms/{token}/bid | Confirm the amount against the reviewed leading bid |
+| POST | /rooms/{token}/host-bid | Host only. Send the same confirmed offer plus member_id for an invited bidder. |
 | POST | /rooms/{token}/stop | Stop bidding for yourself or, as host, a specified member |
 | POST | /rooms/{token}/number | Optional draw number from 1 through 99 |
 | POST | /rooms/{token}/control | Host action with UUID key and kind |
@@ -53,7 +55,7 @@ Send the full amount and a fresh UUID. The expected_bid_id field is required. Us
 {"amount":7000,"key":"6c35acba-7e42-440b-9d97-147db0cbf123","expected_bid_id":null,"confirmed":true}
 ```
 
-A changed lead returns 409. Refresh the room and ask for confirmation again. Stopping requires `{"confirmed":true}` for members or `{"confirmed":true,"member_id":42}` for the host. Omit member_id when stopping your own bidding. The response contains ok, status and checked_out_at. Retrying returns the original timestamp. A snapshot exposes remaining and each pool entry’s checked_out, checked_out_at and checked_out_by fields. The final stop settles valid bids or starts a draw using the full pool. The previous /checkout route is supported for compatibility.
+Host offers use the selected member’s revision. A stopped member must be restored before a new offer. The ledger includes via_host and attributes the amount to the selected bidder. The direct bid endpoint rejects member_id. A changed lead returns 409. Refresh the room and ask for confirmation again. Stopping requires `{"confirmed":true}` for members or `{"confirmed":true,"member_id":42}` for the host. Omit member_id when stopping your own bidding. The response contains ok, status and checked_out_at. Retrying returns the original timestamp. A snapshot exposes remaining and each pool entry’s checked_out, checked_out_at and checked_out_by fields. The final stop settles valid bids or starts a draw using the full pool. The previous /checkout route is supported for compatibility.
 
 Use the stable token from the host dashboard for host requests. For member requests and links, use invitation from the current host snapshot. This changes when the host reopens an expired record. Never reuse an expired member link.
 
@@ -72,7 +74,10 @@ Every action takes a fresh UUID key. Retry a given action with the same key. Sen
 | settings | hidden boolean and buffer from 0 to 600 |
 | reverse | bid_id and reason of 1 to 140 characters |
 | finish | None |
+| start_draw | None. Available only during the two-minute LUCKY_DRAW countdown. Closes entries immediately. |
 | resume | member_id, revision and confirmed=true. Restore one member while bidding is open. |
 | reopen | seconds between 10 and 86,400 and confirmed=true. Restore all invitees and retain accepted bids. |
+
+Draw times are Unix seconds. The draw object includes cutoff for number entry, spin_at for the wheel and release for the public round. Starting early can move that round forward. The seed commitment stays fixed. When the result arrives, use draw.reveal_at to display result.receipt.slot and announce the winner. The receipt slot is one-based.
 
 A successful write is followed by a refreshed room snapshot. Reauthenticate on 401, check permission on 403 and refresh state on 409. Stop using the room on 410. Correct invalid fields on 422. Wait for the rate limit window on 429. Established sockets close with 4403 on revoked access or 4410 on expiry.

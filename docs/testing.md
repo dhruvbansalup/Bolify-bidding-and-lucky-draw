@@ -33,11 +33,15 @@ The fixture creates a random schema, verifies the search path and drops that sch
 | browser | First setup, mobile PIN entry, bids, timer settlement and expiry |
 | workflows | Saved groups, masking, Hindi, extensions, corrections and name reveal |
 | checkout | Cancel, changed lead, watch-only reload, host confirmation and draw eligibility |
-| draw | Optional input, receipt and payout |
+| draw | Confirm an offline host bid, reverse it, check the countdown, enter a number, start early, reload mid-spin and compare desktop and mobile winners, receipt and payout |
 | sounds | Real audio output, mute across tabs, saved preferences, host attendance, mobile sign-in, reconnect, bid and winner cues, unavailable audio fallback |
 | host | Restore members, filter attendance and participation, reopen on both sides of expiry, review history, delete and change password |
 
 Run `python tests/browser/run.py --host-only` after building to repeat the last scenario by itself. The browser runner creates a new database even when TEST_DATABASE_URL is set.
+
+## Wheel checks
+
+Use `npm run test:ui` to test sounds and the wheel without a database. Wheel tests check every slot for rosters of 1 through 200 members, forward rotation, the braking transition and older saved results. After building, use `python tests/browser/run.py --draw-only` for the Chrome workflow. The API suite advances a controlled clock to test the full two-minute automatic start without sleeping.
 
 ## Sound checks
 
@@ -47,7 +51,7 @@ After building, run `python tests/browser/run.py --sounds-only` to exercise audi
 
 ## Concurrent actions
 
-The integration suite coordinates simultaneous requests with thread barriers and verifies the stored outcome. It covers competing bids, duplicate stops, last stop versus bid or restore, repeated reopen, reopen versus deletion, simultaneous password changes, multiple live tabs, and a draw lookup returning after a new cycle starts. Each database run uses real transactions in isolated storage so independent connections can see committed test changes. The temporary file or schema is removed after the suite.
+The integration suite coordinates simultaneous requests with thread barriers and verifies the stored outcome. It covers competing host and member bids, duplicate host offers, simultaneous draw starts, a number arriving at early start, duplicate stops, last stop versus bid or restore, repeated reopen, reopen versus deletion, simultaneous password changes, multiple live tabs, and a draw lookup returning after a new cycle starts. Each database run uses real transactions in isolated storage so independent connections can see committed test changes. The temporary file or schema is removed after the suite.
 
 ## Before inviting members
 

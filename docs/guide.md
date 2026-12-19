@@ -26,15 +26,18 @@ Choose **New auction** beside a saved group to prefill its name and invitees. Ch
 
 | Action | Effect |
 | --- | --- |
+| Place bid | Select a member in the roster, choose a quick increase or enter the full amount. Confirm the name, total and payout. Only place an offer the member has requested. The member can stay signed in. |
 | Add members | Choose existing people or register a new person, copy their PIN, press Done and confirm the selection. The same link works. Saved groups stay unchanged. |
 | Add time | Choose a preset or enter 1–86,400 seconds. Both deadlines move by the same duration. |
 | Settings | Set 0–600 extra seconds per accepted bid. Zero disables the buffer. A new setting applies to subsequent bids. |
 | Hide bidder names | Members see a stable number for each bidder. The host can moderate by name. After bidding closes, names are revealed beside the same numbers. Previously seen names cannot be concealed retroactively. |
 | Curved arrow beside a bid | Check the bidder, amount and time, then enter a reason and confirm. The record remains marked as reversed. The highest valid bid leads. A previously used amount can be entered again if it meets the new minimum. |
-| End auction | Immediately close bidding. The highest valid offer wins. If all bids are absent or reversed, the draw begins. The host can reopen the auction. |
+| End auction | Immediately close bidding. The highest valid offer wins. If all bids are absent or reversed, a two-minute draw countdown begins. The host can reopen the auction. |
 | Expire link now | Closes the member link immediately. The host retains the record in History. If used before settlement, the auction closes without awarding a result. |
 
 Time already granted stays in place after a reversal. **Activity** lists rule changes, added time, invitations, stops, restorations, previous winners, reversals and early closure. Avoid personal information in reversal reasons. Participants can see them after bidding closes.
+
+Host bids follow the same increment, maximum, time extension, reversal and settlement rules as direct bids. **Placed by host** appears in bid history. If names are hidden, participants see only the numbered bidder until bidding closes. If the leading offer changes before confirmation, review the updated amount. To bid for someone who stopped, first use **Resume bidding** with their agreement.
 
 ## Join and bid
 
@@ -48,7 +51,7 @@ The account menu lets a bidder switch accounts on the same browser. Completing a
 
 Choose **Stop bidding** to watch without making new bids. The host can also stop bidding for someone offline. Both actions require confirmation. The member stays in watch mode after a refresh or sign-in. All accepted bids still count. To correct a mistake while bidding remains open, the host selects **Resume** beside the member, checks the name and confirms **Resume bidding**. The timer stays unchanged.
 
-Closing a tab or signing out leaves you eligible to bid. The remaining count includes everyone invited, including late additions and people who never opened the link. One remaining member can keep bidding. When everyone stops bidding, the highest valid bid wins immediately. If there is no valid bid, the draw starts immediately with **all invitees**, including those who stopped bidding. The usual draw input window still applies.
+Closing a tab or signing out leaves you eligible to bid. The remaining count includes everyone invited, including late additions and people who never opened the link. One remaining member can keep bidding. When everyone stops bidding, the highest valid bid wins immediately. If there is no valid bid, the countdown begins with **all invitees**, including those who stopped bidding.
 
 ## Reopen an auction
 
@@ -70,4 +73,10 @@ Open **Account → Change password** and enter your current password and a diffe
 
 For a total value of ₹1,00,000, a ₹5,000 minimum and a ₹500 increment, the first offer must be at least ₹5,500. A ₹7,000 winning bid consists of the ₹5,000 minimum plus ₹2,000 surplus. The winner receives ₹93,000. Without a valid offer the draw winner receives ₹95,000.
 
-During the draw, each eligible member can submit one optional number from 1 to 99 in 15 seconds. The receipt includes the numbered list, revealed inputs, public round or backup seed, and calculation. Select **Verify draw** before the invite expires. Copy the receipt only to people authorized to see it.
+## Lucky draw
+
+The wheel starts automatically after two minutes. While waiting, each invited member can submit one optional number from 1 to 99. The host can choose **Start draw now** to close number entry and start the wheel immediately. Skipping the number leaves your slot in the draw.
+
+Check your slot against **Fixed draw order**. The wheel follows the same server time for everyone. Refreshing the page rejoins the current spin. The wheel pauses visually on devices that request reduced motion. The winning slot, name and payout appear when the wheel stops. The full viewing period begins then.
+
+The receipt includes the numbered list, revealed inputs, public round or backup seed, and calculation. Select **Verify draw** before the invite expires. Copy the receipt only to people authorized to see it.

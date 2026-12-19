@@ -35,6 +35,7 @@ Keep the backup, signing key and environment settings in restricted storage. Ret
 | 0002 | Move group and auction rosters to membership tables with stable slots and relationship checks. Enforce unique active bid amounts per room. |
 | 0003 | Record when a member stops bidding and who initiated it. |
 | 0004 | Add rotatable invitation tokens, visibility duration, auction cycles and member revisions. Preserve existing slots, invitations and bids. |
+| 0005 | Add bid_ledger.via_host. Older offers default to direct member bids. Apply this upgrade before starting the updated service. |
 
 Inspect `alembic_version`, member counts, bid totals and a known result after upgrade. A schema mismatch stops startup when automatic upgrades are disabled. For rollback, pause writes, preserve the current database and restore the matching release and backup to a fresh path. Validate before switching `DATABASE_URL`. Reconcile any later changes first. Never run old and new writers concurrently.
 

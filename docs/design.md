@@ -39,7 +39,15 @@ A group stores a normalized unique name and member IDs. Each auction owns a copy
 
 PostgreSQL locks the auction row. SQLite uses BEGIN IMMEDIATE. After acquiring the lock the service checks the server deadline and highest non-reversed bid. Each accepted bid gets a unique request key per room. The buffer is applied in the same transaction. A reversal stamps the original ledger entry and appends an event. Removed amounts can recur. The winner is the most recent valid bid because accepted amounts must increase.
 
-ACTIVE moves to ENDED with an eligible bid, or LUCKY_DRAW without one. The worker locks due rooms after restarts. During the draw it publishes the roster, the SHA-256 commitment to a random seed and a [Quicknet](https://docs.drand.love/developer/) round scheduled at least three seconds after the 15-second input window. One number per member is allowed. The last six hex digits of the public randomness become an integer. Add the group sum, take the remainder modulo pool size, then add one. If both relays fail, use the committed seed instead. The public receipt supports independent recalculation. Full BLS signature verification and a decline/redraw process remain outside this version.
+ACTIVE moves to ENDED with an eligible bid, or LUCKY_DRAW without one. The worker locks due rooms after restarts. During the draw it publishes the roster, the SHA-256 commitment to a random seed and a [Quicknet](https://docs.drand.love/developer/) round scheduled at least three seconds after the two-minute input window. One number per member is allowed. The last six hex digits of the public randomness become an integer. Add the group sum, take the remainder modulo pool size, then add one. If both relays fail, use the committed seed instead. The public receipt supports independent recalculation. Full BLS signature verification and a decline/redraw process remain outside this version.
+
+### Shared timing and host offers
+
+The host can shorten the countdown once under the room lock. The server closes number entry, retains submitted numbers and the original seed commitment, and schedules a future public round relative to the new deadline. Clients receive the same spin time with up to 850 ms of lead time. The server records a reveal time five seconds after calculating the result. The receipt is available to clients during deceleration. The reveal is a presentation delay.
+
+The client estimates server time using the lowest latency of three clock requests and a monotonic local clock. The wheel angle is a function of time, fixed invitation order and the receipt slot. Reloading joins the current position. Network delays, background tabs and rendering speed can introduce small visual differences. Reduced motion skips rotation. Neither animation nor audio participates in selecting the winner.
+
+Direct and host bids share a locked acceptance path. The host uses a separate authorized route and must identify the invited member. An offer retains the member ID and a via_host flag. Conflicting confirmations for the same lead cannot both advance the ledger. Retrying an accepted offer with its original key leaves the countdown unchanged.
 
 ## Reopening and erasure
 

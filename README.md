@@ -27,6 +27,14 @@ On macOS and Linux, use `.venv/bin/python`, `cp -n .env.example .env` and `npm`.
 
 An accepted bid stays valid after a member stops bidding unless the host reverses it. For a ₹1,00,000 total, a ₹5,000 minimum and ₹2,000 surplus, the winning bid is ₹7,000 and the payout is ₹93,000. With no valid bids, the draw includes **all invited members**, even those who stopped bidding. The payout is ₹95,000.
 
+### Bidding for a member
+
+In the host roster, select **Place bid** beside an online or offline member. Check their name, the total and the payout, then confirm. History marks the offer **Placed by host**. If someone stopped bidding, resume their participation first.
+
+### Shared lucky draw
+
+When bidding closes without a valid offer, a two-minute countdown starts for all invitees. Members may submit an optional number while waiting. The host can select **Start draw now** to close entries early. The wheel follows the same server timeline on every screen, including after a refresh. Use **Verify draw** to check the final receipt.
+
 ## Sound effects
 
 Use the speaker beside the language button to test sounds, change volume or mute. Button feedback, live alerts and countdowns have separate switches. Sounds start after an interaction and stay quiet in hidden tabs. The browser synthesizes the effects locally. See [sound controls](docs/guide.md#sound-controls).
@@ -42,4 +50,4 @@ Use the speaker beside the language button to test sounds, change volume or mute
 | `scripts/`, `deploy/` | Local tooling and production configuration |
 | [docs/](docs/README.md) | [User guide](docs/guide.md), [हिन्दी](docs/hindi.md), [data model](docs/design.md), [API](docs/api.md), [operations](docs/operations.md) and [tests](docs/testing.md) |
 
-Run `npm test` for Python and audio tests, or `npm run test:sounds` for the audio logic alone. Run `npm run test:browser` for six Chrome workflows. Database tests use disposable storage. The [deployment guide](docs/deployment.md) covers PostgreSQL, private host provisioning, upgrades and recovery.
+Run `npm test` for Python, wheel and audio tests, or `npm run test:sounds` for the audio logic alone. Run `npm run test:browser` for six Chrome workflows. Database tests use disposable storage. The [deployment guide](docs/deployment.md) covers PostgreSQL, private host provisioning, upgrades and recovery.

@@ -155,13 +155,13 @@ Identity verification is decoupled from per-auction authorization so participant
 
 ## 7. Verifiable Zero-Bid Lucky Draw System
 
-To ensure participants trust a lucky draw completely—making it mathematically impossible for the Host to rig and simple enough for non-technical users to verify on a phone calculator—the system implements a **Hybrid Public-Beacon + Crowd-Input Protocol**.
+Participants can check the published draw inputs and winning slot on a phone calculator. See [the service design](docs/design.md) for the timing, trust assumptions and verification limits.
 
 ### 7.1 Step-by-Step Verifiable Draw Protocol
 
 1. **Freeze & Publish Eligible Pool:** When an auction ends with zero bids (or transitions to `LUCKY_DRAW`), the server locks the eligible participant list in deterministic order (`#1` through `#N`) and broadcasts the complete numbered list to all connected screens so nobody can suspect omitted or duplicated names.
-2. **Optional Crowd Number Input (15-Second Window):** Online participants may optionally submit a secret integer from `1` to `99`. Values remain hidden until the window closes so no user can manipulate the sum.
-3. **Commit to a Future External Randomness Round:** At the moment the pool freezes, the server announces a **future round number** (3–6 seconds ahead) from **`drand` (League of Entropy)**—a free public beacon jointly operated by independent organizations including Cloudflare and universities. Because the round has not been published yet, neither the Host nor any participant can predict or cherry-pick it.
+2. **Optional group numbers** can be submitted once per member from `1` to `99` during the two-minute countdown. The host may choose **Start draw now** to close submissions early. Everyone stays eligible.
+3. **Shared spin** uses the same server timeline for the host and participants. The server selects a future drand round scheduled three to six seconds after submissions close. Starting early updates the round and retains the original backup seed commitment.
 4. **Fetch & Compute Winner Transparently:** Once the future round publishes, FastAPI fetches the randomness value from `[https://api.drand.sh](https://api.drand.sh)` (with `[https://drand.cloudflare.com](https://drand.cloudflare.com)` as backup):
 * Convert the last 6 hex characters of the `drand` randomness into a standard decimal integer (`External_Num`).
 * Sum all crowd-submitted numbers (`Crowd_Sum`).
