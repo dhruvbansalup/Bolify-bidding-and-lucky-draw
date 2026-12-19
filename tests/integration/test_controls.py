@@ -64,7 +64,16 @@ def test_controls_and_accounts():
     assert w.get(path).json()["me"] == 3
 
     def offer(client, amount, k=None):
-        return client.post(path + "/bid", json={"key": k or key(), "amount": amount})
+        current = next((b["id"] for b in host()["bids"] if not b["reversed_at"]), None)
+        return client.post(
+            path + "/bid",
+            json={
+                "key": k or key(),
+                "amount": amount,
+                "confirmed": True,
+                "expected_bid_id": current,
+            },
+        )
 
     k = key()
     assert offer(u, 5500, k).is_success and offer(u, 5500, k).is_success

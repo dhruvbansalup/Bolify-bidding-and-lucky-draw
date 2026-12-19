@@ -321,6 +321,14 @@ export function History({ room, act, host, active }) {
         (e.detail.hidden
           ? t("Names hidden", "नाम छिपे")
           : t("Names visible", "नाम दिखे")),
+      checkout:
+        (e.detail.actor === "host"
+          ? t("Host checked out bidder #", "संचालक ने बोली रोकी · #")
+          : t("Checked out · #", "बोली रोकी · #")) + e.detail.slot,
+      all_out: t(
+        "Everyone checked out. Bidding closed.",
+        "सभी ने बोली रोक दी। नीलामी बंद हुई।",
+      ),
       finish: t("Ended by host", "संचालक ने नीलामी समाप्त की"),
       reverse:
         t("Reversed bid", "बोली रद्द हुई") + " · " + money(e.detail.amount),
@@ -338,9 +346,7 @@ export function History({ room, act, host, active }) {
           <span className="count">{valid.length}</span>
         </h2>
         <button className="textbtn" onClick={() => show(!log)}>
-          {log
-            ? t("Show bids", "बोलियाँ दिखाएँ")
-            : t("Host activity", "संचालक की गतिविधि")}
+          {log ? t("Show bids", "बोलियाँ दिखाएँ") : t("Activity", "गतिविधि")}
         </button>
       </div>
       {log ? (
@@ -353,7 +359,7 @@ export function History({ room, act, host, active }) {
           ))
         ) : (
           <p className="empty">
-            {t("No host changes yet.", "अभी तक कोई बदलाव नहीं।")}
+            {t("No activity yet.", "अभी तक कोई बदलाव नहीं।")}
           </p>
         )
       ) : (

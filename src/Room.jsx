@@ -1,132 +1,15 @@
-import React, { useState, useRef } from "react";
-import {
-  Timer,
-  Crown,
-  Users,
-  ArrowLeft,
-  Link2,
-  LockKeyhole,
-  ArrowUpRight,
-  EyeOff,
-} from "lucide-react";
-import { api, pathFor, invite } from "./api";
+import React, { useState } from "react";
+import { Timer, Crown, ArrowLeft, Link2, LockKeyhole } from "lucide-react";
+import { invite } from "./api";
 import { useText } from "./i18n";
-import {
-  money,
-  timeLeft,
-  Notice,
-  CopyButton,
-  Avatar,
-  ErrorText,
-  Modal,
-  useTask,
-} from "./shared";
+import { money, timeLeft, Notice, CopyButton } from "./shared";
 import { Join } from "./accounts/Login";
 import { Top } from "./Host";
 import { Draw, Receipt } from "./Draw";
 import { useRoom } from "./auction/useRoom";
 import { History, ActionModal, Tools, Waiting } from "./auction/Controls";
 
-function BidBox({ room, total, disabled }) {
-  const t = useText(),
-    { busy, run, error, err } = useTask(),
-    [custom, edit] = useState(""),
-    [confirm, ask] = useState(null);
-  const waiting = useRef(null);
-  const { step, value, token } = room;
-  const floor = total + step;
-  function send(amount) {
-    if (amount < floor || amount > value || !Number.isInteger(amount))
-      return err("Bid changed. Check the latest amount.");
-    ask(null);
-    run(async () => {
-      if (waiting.current?.amount !== amount)
-        waiting.current = { amount, key: crypto.randomUUID() };
-      await api(pathFor(token) + "/bid", waiting.current);
-      waiting.current = null;
-      edit("");
-    });
-  }
-  if (floor > value)
-    return (
-      <section className="panel inside">
-        {t("The maximum bid has been reached.", "अधिकतम बोली लग चुकी है।")}
-      </section>
-    );
-  return (
-    <section className="panel inside bidbox">
-      <div className="between">
-        <h2>{t("Place a bid", "बोली लगाएँ")}</h2>
-        <small>
-          {t("Min.", "न्यूनतम")} {money(floor)}
-        </small>
-      </div>
-      <div className="fields my-3">
-        {[1, 2].map((x) => (
-          <button
-            key={x}
-            className={x === 1 ? "primary" : "soft"}
-            disabled={busy || disabled || total + step * x > value}
-            onClick={() => send(total + step * x)}
-          >
-            +{money(step * x)} <span>→ {money(total + step * x)}</span>
-          </button>
-        ))}
-      </div>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          Number(custom) > total + step * 2
-            ? ask(Number(custom))
-            : send(Number(custom));
-        }}
-      >
-        <div className="currency grow">
-          <span>₹</span>
-          <input
-            type="number"
-            min={floor}
-            max={value}
-            required
-            inputMode="numeric"
-            placeholder={t("Custom total bid", "अपनी कुल बोली डालें")}
-            aria-label={t("Custom total bid", "कुल बोली")}
-            value={custom}
-            onChange={(e) => edit(e.target.value)}
-          />
-        </div>
-        <button className="secondary" disabled={busy || disabled}>
-          {t("Bid", "बोली लगाएँ")}
-          <ArrowUpRight />
-        </button>
-      </form>
-      <ErrorText text={error} />
-      {confirm !== null && (
-        <Modal
-          title={t("Confirm your bid", "बोली की पुष्टि करें")}
-          close={() => ask(null)}
-        >
-          <div className="stack">
-            <p>
-              {t("Your bid is ", "आपकी बोली ")}
-              <b>{money(confirm)}</b>
-              {t(". If you win, you will receive ", " है। जीतने पर आपको मिलेंगे ")}
-              <b>{money(value - confirm)}</b>.
-            </p>
-            <button
-              className="primary"
-              disabled={disabled || busy}
-              onClick={() => send(confirm)}
-            >
-              {t("Confirm", "पुष्टि करें")} {money(confirm)}
-            </button>
-          </div>
-        </Modal>
-      )}
-    </section>
-  );
-}
+import { BidPanel, Roster } from "./auction/Participation";
 
 export default function Room({ token, home, go, refreshHome }) {
   const host = !!home,
@@ -169,7 +52,7 @@ export default function Room({ token, home, go, refreshHome }) {
       />
     );
   const { bids, end, value, step, minimum, me, result, pool, draw } = room;
-  const find = (id) => pool.find((m) => m.id === id)?.name;
+  const watching = pool.find((m) => m.id === me)?.checked_out;
   const latest = bids.find((b) => !b.reversed_at),
     total = latest?.amount ?? minimum;
   const left = Math.max(0, Math.ceil(end - now));
@@ -203,7 +86,10 @@ export default function Room({ token, home, go, refreshHome }) {
         switchUser={host ? null : () => switchUser(true)}
       />
       <main
-        className={"container workspace " + (!host && active ? "bidding" : "")}
+        className={
+          "container workspace " +
+          (!host && active && !watching ? "bidding" : "")
+        }
       >
         {host && (
           <button className="textbtn back" onClick={() => go("Auctions")}>
@@ -228,6 +114,14 @@ export default function Room({ token, home, go, refreshHome }) {
             <CopyButton value={url}>{t("Copy link", "लिंक कॉपी करें")}</CopyButton>
           )}
         </div>
+        {room.remaining === 0 && !active && (
+          <div className="closedNotice" role="status">
+            {t(
+              "Everyone checked out. Bidding closed early.",
+              "सभी ने बोली रोक दी है। नीलामी समय से पहले बंद हो गई।",
+            )}
+          </div>
+        )}
         {status === "offline" && (
           <div className="error mb-3">
             {t("Reconnecting to live bids…", "नीलामी से फिर जुड़ रहे हैं…")}
@@ -316,9 +210,9 @@ export default function Room({ token, home, go, refreshHome }) {
             )}
             {!host && active && (
               <>
-                <BidBox
+                <BidPanel
                   room={room}
-                  total={total}
+                  refresh={refresh}
                   disabled={!left || status !== "online"}
                 />
                 {(room.masked || room.buffer > 0) && (
@@ -415,36 +309,12 @@ export default function Room({ token, home, go, refreshHome }) {
                 </section>
               </>
             )}
-            <section className="panel">
-              <div className="between sectionhead">
-                <h2 className="row">
-                  <Users />
-                  {t("Members", "सदस्य")}
-                </h2>
-                <small>
-                  {pool.filter((m) => m.online).length}/{pool.length}{" "}
-                  {t("online", "ऑनलाइन")}
-                </small>
-              </div>
-              {publicRoom.pool.map((m) => (
-                <div className="listrow" key={m.id}>
-                  <span className="number">#{m.number}</span>
-                  <div className="grow">
-                    <b>
-                      {m.name}
-                      {m.id === me ? t(" (you)", " (आप)") : ""}
-                    </b>
-                    {host && <small>+91 {m.phone}</small>}
-                  </div>
-                  <span
-                    className={m.online ? "dot on" : "dot"}
-                    aria-label={
-                      m.online ? t("Online", "ऑनलाइन") : t("Offline", "ऑफ़लाइन")
-                    }
-                  />
-                </div>
-              ))}
-            </section>
+            <Roster
+              room={publicRoom}
+              host={host}
+              enabled={left > 0 && status === "online"}
+              refresh={refresh}
+            />
             {host && (
               <button
                 className="danger textbtn"

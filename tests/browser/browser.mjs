@@ -1,13 +1,12 @@
+import { base, executablePath } from "./support.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+
 const browser = await chromium.launch({
-  executablePath:
-    process.env.CHROME_PATH ||
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  executablePath,
   headless: true,
 });
-const base = "http://127.0.0.1:8092";
+
 const host = await browser.newPage({ viewport: { width: 1420, height: 900 } });
 const member = await browser.newPage({
   viewport: { width: 390, height: 844 },

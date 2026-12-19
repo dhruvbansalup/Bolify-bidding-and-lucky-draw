@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 from sqlalchemy import select
 
 from .db import db
-from .models import Bid, Entry, Event, Member, Rules
+from .models import Bid, Checkout, Entry, Event, Member, Rules
 from .rooms import get_room, participant, summary
 from .security import authorize, same_site
 
@@ -26,6 +26,10 @@ def snapshot(token, req, host):
             return numbers[i] if masked else i
 
         members = {m.id: m for m in s.scalars(select(Member).where(Member.id.in_(a.pool)))}
+        checkouts = {
+            row.member_id: row
+            for row in s.scalars(select(Checkout).where(Checkout.token == token))
+        }
         pool = []
         for i in a.pool:
             m = members[i]
@@ -34,6 +38,9 @@ def snapshot(token, req, host):
                 number=numbers[i],
                 name=None if masked else m.name,
                 online=bool(online.get((token, i))),
+                checked_out=i in checkouts,
+                checked_out_at=checkouts[i].at if i in checkouts else None,
+                checked_out_by=checkouts[i].actor if i in checkouts else None,
             )
             if host:
                 item.update(phone=m.phone, login=m.login)
@@ -83,6 +90,7 @@ def snapshot(token, req, host):
         return {
             **summary(a),
             "pool": pool,
+            "remaining": len(pool) - len(checkouts),
             "bids": bids[::-1],
             "waiting": waiting,
             "draw": draw,

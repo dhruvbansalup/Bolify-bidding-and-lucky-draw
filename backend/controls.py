@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from .db import db
-from .draw import finish_bidding
+from .draw import finish_early
 from .groups import valid_members
 from .models import Bid, Event, Rules
 from .rooms import get_room
@@ -96,9 +96,7 @@ def change_room(
             rules.buffer = data.buffer
             details = {"hidden": data.hidden, "buffer": data.buffer}
         elif isinstance(data, Finish):
-            a.expiry = now + (a.expiry - a.end)
-            a.end = now
-            finish_bidding(s, a, now)
+            finish_early(s, a, now)
         s.add(
             Event(
                 token=token,

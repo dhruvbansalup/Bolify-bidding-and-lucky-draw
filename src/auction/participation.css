@@ -1,0 +1,177 @@
+.checkoutAction {
+  color: #476358;
+  font-size: 14px;
+  font-weight: 620;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.checkoutAction:hover {
+  background: #f2f6f3;
+  color: var(--green);
+  border-color: #b7cec2;
+}
+.checkoutAction svg,
+.outLabel svg {
+  width: 17px;
+  height: 17px;
+}
+.checkoutPerson,
+.watching,
+.outLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.watching {
+  align-items: flex-start;
+  gap: 15px;
+  border-color: #cfe4d7;
+  background: #f6fff9;
+}
+.watching > svg {
+  width: 26px;
+  height: 26px;
+  color: var(--green);
+}
+.watching p {
+  margin-top: 7px;
+}
+.checkoutPerson,
+.confirmationFacts {
+  background: #f4f7f5;
+  border-radius: 13px;
+  padding: 16px;
+}
+.confirmationFacts {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.confirmationFacts strong {
+  color: #8e411d;
+}
+.dialogActions {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.dialogActions button {
+  white-space: normal;
+  min-height: 48px;
+  padding: 10px 15px;
+  min-width: 0;
+}
+.dialogActions button.primary {
+  flex: 1;
+}
+.offerReview {
+  border-radius: 14px;
+  background: #ebf8ef;
+  padding: 18px 20px;
+  color: #174f3d;
+}
+.offerReview .row {
+  font-size: 14px;
+  font-weight: 600;
+}
+.offerReview strong {
+  font:
+    800 36px/1.5 Manrope,
+    Inter,
+    sans-serif;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.offerReview .between {
+  margin-top: 10px;
+  padding-top: 13px;
+  border-top: 1px solid #cde4d4;
+}
+.offerReview b {
+  text-align: right;
+  color: var(--green);
+}
+.remaining {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f0f7f3;
+  padding: 10px 24px;
+  color: #285c49;
+  font-size: 14px;
+}
+.roster .listrow {
+  gap: 11px;
+  padding: 15px 20px;
+}
+.roster .checkoutAction {
+  font-size: 13px;
+}
+.outLabel {
+  gap: 4px;
+  color: #576f65;
+}
+.memberSlot {
+  position: relative;
+}
+.memberSlot .dot {
+  position: absolute;
+  border: 2px solid white;
+  bottom: -1px;
+  right: -1px;
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 730px) {
+  .roster .listrow {
+    padding: 12px 14px;
+  }
+  .bidHeading .checkoutAction {
+    border: 0;
+    min-height: 36px;
+    color: var(--green);
+    padding: 0 5px;
+  }
+  .bidding .bidbox {
+    padding-top: 9px;
+  }
+  .remaining {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 400px) {
+  .roster .checkoutAction {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .roster .listrow {
+    gap: 7px;
+  }
+  .roster .grow small {
+    font-size: 12px;
+  }
+  .dialogActions {
+    gap: 8px;
+  }
+  .dialogActions button {
+    padding: 10px;
+  }
+  .offerReview .between {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+.closedNotice {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 16px;
+  margin: -5px 0 20px;
+  background: #e4f4eb;
+  color: #00563c;
+  border-radius: 12px;
+}

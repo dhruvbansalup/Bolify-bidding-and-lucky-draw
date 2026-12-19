@@ -7,7 +7,7 @@ from sqlalchemy import select
 from .db import db
 from .forms import NewAuction, Number, Offer
 from .groups import valid_members
-from .models import Auction, Bid, Group, Rules, leader
+from .models import Auction, Bid, Checkout, Group, Rules, leader
 from .rooms import get_room, participant, summary
 from .security import authorize, check
 
@@ -72,6 +72,7 @@ def bid(token: str, data: Offer, req: Request):
     with db(True) as s:
         a = get_room(s, token, True)
         m = participant(s, req, a)
+        check(data.confirmed, "Confirm your bid first.", 422)
         old = s.scalar(select(Bid).where(Bid.token == token, Bid.key == str(data.key)))
         if old:
             check(
@@ -80,12 +81,14 @@ def bid(token: str, data: Offer, req: Request):
                 409,
             )
             return dict(amount=old.amount)
+        check(not s.get(Checkout, (token, m.id)), "You have checked out of this auction.", 409)
         last = leader(s, token)
         floor = (last.amount if last else a.minimum) + a.step
         now = time.time()
         check(a.status == "ACTIVE" and now < a.end, "Bidding has closed.", 409)
         check(
-            floor <= data.amount <= a.value,
+            data.expected_bid_id == (last.id if last else None)
+            and floor <= data.amount <= a.value,
             "Bid changed. Check the latest amount.",
             409,
         )

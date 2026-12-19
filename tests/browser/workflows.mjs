@@ -1,10 +1,9 @@
+import { base, executablePath } from "./support.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-const base = "http://127.0.0.1:8092";
+
 const browser = await chromium.launch({
-  executablePath:
-    process.env.CHROME_PATH ||
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  executablePath,
 });
 const h = await browser.newPage({ viewport: { width: 1440, height: 970 } });
 const m = await browser.newPage({
@@ -79,6 +78,7 @@ try {
   await m.locator("[type=password]").fill(add.pin);
   await click(m, "Join auction");
   await m.locator(".bidbox .primary").click();
+  await m.locator("dialog .primary").click();
   await h.locator(".bidrow").waitFor();
   assert.equal((await room()).end, original.end + 15);
   assert(!(await m.locator("body").innerText()).includes("Aarav"));
@@ -94,6 +94,7 @@ try {
   await h.locator("dialog .primary").click();
   await m.locator(".reversed").waitFor();
   await m.locator(".bidbox .primary").click();
+  await m.locator("dialog .primary").click();
   await h.locator(".bidrow.highest").waitFor();
   await click(h, "End auction");
   await h.locator("dialog .primary").click();

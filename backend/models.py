@@ -80,6 +80,23 @@ class Participant(Base):
     )
 
 
+class Checkout(Base):
+    __tablename__ = "auction_checkouts"
+    token = Column(String, primary_key=True)
+    member_id = Column(Integer, primary_key=True)
+    actor = Column(String, nullable=False)
+    at = Column(Float, nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["token", "member_id"],
+            ["auction_members.token", "auction_members.member_id"],
+            name="fk_checkout_invitation",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("actor IN ('member','host')", name="ck_checkout_actor"),
+    )
+
+
 class Bid(Base):
     __tablename__ = "bid_ledger"
     id = Column(Integer, primary_key=True)

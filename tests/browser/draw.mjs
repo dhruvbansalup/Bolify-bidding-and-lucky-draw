@@ -1,12 +1,10 @@
+import { base, executablePath } from "./support.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
-  executablePath:
-    process.env.CHROME_PATH ||
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  executablePath,
 });
 try {
-  const base = "http://127.0.0.1:8092";
   const host = await browser.newContext();
   await host.request.post(base + "/api/host", {
     data: { password: "temporary-test-host" },
@@ -45,7 +43,7 @@ try {
     .getByText("Verify draw", { exact: true })
     .click({ timeout: 45000 });
   await member.locator("[role=status]").waitFor({ timeout: 11000 });
-  console.log(await member.locator("[role=status]").innerText());
+  assert.match(await member.locator("[role=status]").innerText(), /^Verified/);
   const state = await (await member.request.get(path)).json();
   console.log(
     "Receipt",

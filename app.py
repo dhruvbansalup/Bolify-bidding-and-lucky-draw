@@ -6,9 +6,10 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from backend import accounts, auctions, controls, groups, live
+from backend import accounts, auctions, checkout, controls, groups, live
 from backend.db import db, initialize
 from backend.draw import tick
 from backend.rooms import get_room
@@ -36,7 +37,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
-for module in (accounts, groups, auctions, controls, live):
+for module in (accounts, groups, auctions, checkout, controls, live):
     app.include_router(module.router)
 
 
@@ -59,6 +60,17 @@ async def conflict(request, exc):
 
 dist = Path(__file__).parent / "dist"
 app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False))
+
+
+@app.get("/healthz")
+def health():
+    """Only report readiness. Never expose room, schema or connection details."""
+    try:
+        with db() as s:
+            s.execute(text("SELECT 1 FROM auction_checkouts LIMIT 1"))
+    except SQLAlchemyError:
+        return JSONResponse({"status": "unavailable"}, 503)
+    return {"status": "ok"}
 
 
 @app.get("/mark.svg")

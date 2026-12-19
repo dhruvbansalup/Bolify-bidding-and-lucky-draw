@@ -62,7 +62,7 @@ def test_bolify(monkeypatch):
     assert "phone" not in ravi.get(path).text
 
     def offer(client):
-        body = dict(amount=7000, key=str(uuid.uuid4()))
+        body = dict(amount=7000, key=str(uuid.uuid4()), confirmed=True, expected_bid_id=None)
         return client.post(path + "/bid", json=body).status_code, client, body
 
     with ana.websocket_connect(path.replace("/rooms/", "/live/")) as socket:

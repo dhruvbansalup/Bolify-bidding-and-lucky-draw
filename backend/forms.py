@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class Form(BaseModel):
@@ -40,6 +40,9 @@ class Login(Form):
 class Offer(Form):
     amount: int = Field(strict=True, gt=0, le=1000000000)
     key: UUID
+    confirmed: StrictBool
+    # None means the user reviewed the opening bid, before any offer was made.
+    expected_bid_id: int | None = Field(gt=0, strict=True)
 
 
 class Number(Form):

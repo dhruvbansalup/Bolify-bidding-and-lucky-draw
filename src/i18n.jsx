@@ -38,6 +38,11 @@ export function LanguageButton() {
   );
 }
 const errors = {
+  "Confirm checkout first.": "कृपया पहले बोली रोकने की पुष्टि करें।",
+  "Confirm your bid first.": "पहले अपनी बोली की पुष्टि करें।",
+  "You have checked out of this auction.":
+    "आप इस नीलामी में अब बोली नहीं लगा सकते।",
+  "Member not invited.": "यह सदस्य आमंत्रित नहीं है।",
   "You don't have access to this room.":
     "आपको इस नीलामी में प्रवेश की अनुमति नहीं है।",
   "Please sign in again.": "कृपया फिर से साइन इन करें।",

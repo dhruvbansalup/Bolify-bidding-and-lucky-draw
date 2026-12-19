@@ -65,6 +65,13 @@ def settle(a, winner, total, now, receipt=None):
     )
 
 
+def finish_early(s, a, now):
+    """Start the configured result visibility period at the actual close time."""
+    a.expiry = now + (a.expiry - a.end)
+    a.end = now
+    finish_bidding(s, a, now)
+
+
 def finish_bidding(s, a, now):
     bid = leader(s, a.token)
     if bid:
