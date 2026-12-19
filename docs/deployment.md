@@ -26,7 +26,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml ps -a
 curl.exe -fsS http://127.0.0.1:8010/healthz
 ```
 
-On Linux, use `cp -n deploy/.env.example deploy/.env` and `curl`. The [Compose dependencies](https://docs.docker.com/compose/how-tos/startup-order/) wait for a healthy database and successful migration. Expect `migrate` to exit with code 0 and `app` to become healthy. If migration fails, inspect the job logs privately and stop the rollout. The health endpoint checks the checkout table and should return `{"status":"ok"}`.
+On Linux, use `cp -n deploy/.env.example deploy/.env` and `curl`. The [Compose dependencies](https://docs.docker.com/compose/how-tos/startup-order/) wait for a healthy database and successful migration. Expect `migrate` to exit with code 0 and `app` to become healthy. If migration fails, inspect the job logs privately and stop the rollout. The health endpoint checks the current invitation and auction cycle columns and should return `{"status":"ok"}`.
 
 ## 3. Provision the host privately
 
@@ -34,13 +34,13 @@ On Linux, use `cp -n deploy/.env.example deploy/.env` and `curl`. The [Compose d
 docker compose --env-file deploy/.env -f deploy/compose.yaml exec app python -m backend.create_host
 ```
 
-Run this once in an interactive terminal. Enter a display name and a strong unique password twice when prompted. Production disables first-time web registration. The provisioning command refuses to overwrite an existing host.
+Run this once in an interactive terminal. Enter a display name and a strong unique password of 15–128 characters twice when prompted. Production disables first-time web registration. The provisioning command refuses to overwrite an existing host.
 
 ## 4. Enable HTTPS and check mobile access
 
 Use [deploy/Caddyfile](../deploy/Caddyfile) on the Docker host. Replace the example domain and loopback port. Validate the configuration with `caddy validate --config deploy/Caddyfile --adapter caddyfile`, then install it through your Caddy service. Preserve existing sites when merging configurations. Allow public access only through the proxy. Keep PostgreSQL and the app port private.
 
-The proxy must preserve Host, forward WebSocket upgrades and avoid caching pages. Leave request logging disabled or redact invitation tokens and credentials. Browser logins need HTTPS for secure cookies. After enabling the site, test sign-in, an invitation in another browser, live updates, checkout and expiry over the actual domain. Confirm the invitation uses that domain. See the [release checklist](testing.md).
+The proxy must preserve Host, forward WebSocket upgrades and avoid caching pages. Leave request logging disabled or redact invitation tokens and credentials. Browser logins need HTTPS for secure cookies. After enabling the site, test sign-in, an invitation in another browser, live updates, stop and resume actions, reopening and expiry over the actual domain. Confirm the invitation uses that domain. See the [release checklist](testing.md).
 
 This single-server example uses the database bootstrap account for migrations and application access. Before wider use, separate runtime and database administration privileges, review the PIN and rate limits, and rehearse restore and load tests. Use one worker because presence and throttling are held in memory.
 

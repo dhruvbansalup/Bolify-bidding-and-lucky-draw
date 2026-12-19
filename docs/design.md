@@ -9,8 +9,8 @@ React renders the Vite bundle served by FastAPI. The HTML contains no room infor
 | app.py | Application startup, static files, request headers and closing worker |
 | backend/models.py | SQLAlchemy tables, indexes and relationships |
 | backend/config.py and db.py | Environment settings, transaction scope and Alembic revision checks |
-| migrations/versions | Legacy adoption, ordered membership tables and checkout records |
-| backend/checkout.py | Confirmed member and host checkout and final participation count |
+| migrations/versions | Legacy adoption, ordered membership tables and participation records |
+| backend/checkout.py | Confirmed stops and final participation count |
 | backend/accounts.py and security.py | Host setup, directory, PIN recovery, signed sessions and throttling |
 | backend/groups.py | Named membership lists and validation |
 | backend/auctions.py and rooms.py | Room creation, access checks, bid acceptance and number entry |
@@ -25,9 +25,9 @@ React renders the Vite bundle served by FastAPI. The HTML contains no room infor
 
 ## Data and invariants
 
-Group membership lives in group_members. Each auction copies its invitation order into auction_members, assigning a stable slot per member. A checkout references that room and member pair. The primary key prevents repeat checkouts, and the record stores the actor role and timestamp. Checkout never removes a roster entry. A live snapshot counts everyone without a checkout, regardless of connection state.
+Group membership lives in group_members. Each auction copies its invitation order into auction_members, assigning a stable slot per member. A stop record references a room and member pair. Its primary key prevents duplicates. Each record stores the actor role and timestamp. Stopping leaves the roster intact. A live snapshot counts everyone still eligible to bid, regardless of connection state.
 
-Checkout, bid acceptance, host controls and timeout settlement share the room lock. The last checkout closes bidding in the same transaction. An accepted bid survives checkout. A bid arriving after checkout fails. Repeated checkout requests return the original timestamp without repeating side effects. The client submits the ID of the lead it reviewed, or null for the opening bid.
+Stops, bid acceptance, host controls and timeout settlement share the room lock. The last stop closes bidding in the same transaction. An accepted bid still counts. New bids from a member who stopped are rejected until the host restores access. Repeated stop requests return the original timestamp without repeating side effects. The client submits the ID of the lead it reviewed, or null for the opening bid.
 
 A group stores a normalized unique name and member IDs. Each auction owns a copy of its roster. Late invitees append to that list, preserving prior slot numbers. Rules hold group attribution, the per-bid buffer and live visibility choice. While masked, the server replaces participant references with room slots and omits names, mobile numbers and free-form reasons from the member view. The host retains moderation access.
 
@@ -35,4 +35,10 @@ PostgreSQL locks the auction row. SQLite uses BEGIN IMMEDIATE. After acquiring t
 
 ACTIVE moves to ENDED with an eligible bid, or LUCKY_DRAW without one. The worker locks due rooms after restarts. During the draw it publishes the roster, the SHA-256 commitment to a random seed and a [Quicknet](https://docs.drand.love/developer/) round scheduled at least three seconds after the 15-second input window. One number per member is allowed. The last six hex digits of the public randomness become an integer. Add the group sum, take the remainder modulo pool size, then add one. If both relays fail, use the committed seed instead. The public receipt supports independent recalculation. Full BLS signature verification and a decline/redraw process remain outside this version.
 
-An expired room returns 410. Saved records remain on disk. Only the host can see nonexpired rooms in the dashboard.
+## Reopening and erasure
+
+The stable primary key is the host route identifier. Member access uses the current invitation token, defaulting to the original key until an expired room reopens. A rotated invitation replaces the earlier route and invalidates old approval requests. Expired member links return 410. Host history stays available until explicit deletion.
+
+Restoration increments one member’s revision. Reopening increments the room cycle, retires stop records, restores every invitee and schedules a new deadline. Each action compares the revision or cycle it reviewed. An older draw worker checks its original commitment after the network call. The prior result and public draw data are retained on the host event. Member snapshots omit that result to avoid disclosing identities when a room is masked again.
+
+Room snapshots use a single SQLite read transaction or PostgreSQL repeatable read. Deletion serializes on the room, removes dependent records and any legacy bid rows, then removes the auction in one transaction. A concurrent reopen and delete cannot both succeed.

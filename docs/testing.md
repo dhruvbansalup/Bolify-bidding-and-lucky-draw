@@ -22,19 +22,26 @@ npm.cmd test
 Remove-Item Env:TEST_DATABASE_URL
 ```
 
-The fixture creates a random schema, verifies the search path and drops that schema after the run. Changing `DATABASE_URL` alone does not select a test target. Unit and integration checks cover settings, backups, upgrades, access replacement, group changes, expiry, masked snapshots, stale confirmations, duplicate checkout, simultaneous actions, settlement and draw fallback.
+The fixture creates a random schema, verifies the search path and drops that schema after the run. Changing `DATABASE_URL` alone does not select a test target. Unit and integration checks cover settings, backups, upgrades, access replacement, group changes, expiry, masked snapshots, stale confirmations, duplicate stops, simultaneous actions, settlement and draw fallback.
 
 ## Browser checks
 
-`npm run test:browser` builds the app, starts an isolated API on a free loopback port, runs four workflows in sequence and shuts it down. It creates a temporary SQLite database and saves local screenshots under `.checks/`. Install Chrome and set `CHROME_PATH` if it is outside the standard Windows or Linux path.
+`npm run test:browser` builds the app, starts an isolated API on a free loopback port, runs five workflows in sequence and shuts it down. It creates a temporary SQLite database and saves local screenshots under `.checks/`. Install Chrome and set `CHROME_PATH` if it is outside the standard Windows or Linux path.
 
 | Workflow | Checks |
 | --- | --- |
 | browser | First setup, mobile PIN entry, bids, timer settlement and expiry |
 | workflows | Saved groups, masking, Hindi, extensions, corrections and name reveal |
-| checkout | Cancel, changed lead, watch-only reload, host checkout and draw eligibility |
+| checkout | Cancel, changed lead, watch-only reload, host confirmation and draw eligibility |
 | draw | Optional input, receipt and payout |
+| host | Restore members, filter attendance and participation, reopen on both sides of expiry, review history, delete and change password |
+
+Run `python tests/browser/run.py --host-only` after building to repeat the last scenario by itself. The browser runner creates a new database even when TEST_DATABASE_URL is set.
+
+## Concurrent actions
+
+The integration suite coordinates simultaneous requests with thread barriers and verifies the stored outcome. It covers competing bids, duplicate stops, last stop versus bid or restore, repeated reopen, reopen versus deletion, simultaneous password changes, multiple live tabs, and a draw lookup returning after a new cycle starts. Each database run uses real transactions in isolated storage so independent connections can see committed test changes. The temporary file or schema is removed after the suite.
 
 ## Before inviting members
 
-Use separate host and member profiles over HTTPS. Test a real phone, background and resume it, and replace the session from another browser. Check displayed timestamps, room expiry and name masking. Try checkout for an offline invitee. Verify that a lone remaining bidder can continue, the last checkout closes promptly, and a no-bid draw retains the full roster. Repeat load and recovery checks against a staging copy of the intended deployment.
+Use separate host and member profiles over HTTPS. Test a real phone, background and resume it, and replace the session from another browser. Check displayed timestamps, room expiry and name masking. Stop and resume bidding for an offline invitee. Verify that a lone remaining bidder can continue, the auction closes promptly when everyone stops, and a no-bid draw retains the full roster. Repeat load and recovery checks against a staging copy of the intended deployment.

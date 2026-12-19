@@ -6,6 +6,8 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 | --- | --- | --- |
 | GET | /home | Host setup state or signed-in dashboard with members, groups and unexpired rooms |
 | POST | /host | Local setup with name, password and setup=true. Production requires terminal setup. Sign in with password only. |
+| POST | /host/password | Current host session and current_password, new_password, confirm_password. Success revokes the host login. |
+| GET | /history?q=term&page=1 | Host search by auction or group. Returns items, total and page_size including closed invitations. |
 | POST | /logout?host=true | Revoke host login. Omit the query for member logout |
 | POST | /members | Register name and ten-digit phone. Returns ID and one-time PIN display |
 | POST | /members/{id}/reset | Replace PIN and invalidate prior sign-in |
@@ -17,10 +19,11 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 | POST | /rooms/{token}/join | Phone plus PIN or phone alone for approval |
 | POST | /rooms/{token}/entry/{key}/{action} | Host uses approved or rejected. Waiting client uses check |
 | POST | /rooms/{token}/bid | Confirm the amount against the reviewed leading bid |
-| POST | /rooms/{token}/checkout | Stop bidding for yourself or, as host, a specified member |
+| POST | /rooms/{token}/stop | Stop bidding for yourself or, as host, a specified member |
 | POST | /rooms/{token}/number | Optional draw number from 1 through 99 |
 | POST | /rooms/{token}/control | Host action with UUID key and kind |
-| POST | /rooms/{token}/expire | Immediately end link access |
+| POST | /rooms/{token}/expire | Immediately close the member link. Send cycle. Host history remains available. |
+| POST | /rooms/{token}/delete | Completed records only. Send cycle, confirmed=true and the current host password in password. |
 | WS | /live/{token} | Room snapshot stream. Add host=true for the host |
 | WS | /session | Revalidate host sessions away from a room |
 
@@ -42,7 +45,7 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 
 Use actual directory IDs. For a saved group include group_id and its exact membership. The server rejects changed groups. Amounts are whole rupees. The duration and buffer use seconds. The keep field uses minutes.
 
-## Confirming a bid or checkout
+## Confirming bids and stopping participation
 
 Send the full amount and a fresh UUID. The expected_bid_id field is required. Use null before the first valid bid, otherwise use the ID of the highest valid bid. Reuse the key only when retrying the same confirmed request.
 
@@ -50,13 +53,17 @@ Send the full amount and a fresh UUID. The expected_bid_id field is required. Us
 {"amount":7000,"key":"6c35acba-7e42-440b-9d97-147db0cbf123","expected_bid_id":null,"confirmed":true}
 ```
 
-A changed lead returns 409. Refresh the room and ask for confirmation again. Checkout requires `{"confirmed":true}` for members or `{"confirmed":true,"member_id":42}` for the host. Omit member_id for self checkout. The response contains ok, status and checked_out_at. Retrying returns the original timestamp. A snapshot exposes remaining and each pool entry’s checked_out, checked_out_at and checked_out_by fields. The final checkout settles valid bids or starts a draw using the full pool.
+A changed lead returns 409. Refresh the room and ask for confirmation again. Stopping requires `{"confirmed":true}` for members or `{"confirmed":true,"member_id":42}` for the host. Omit member_id when stopping your own bidding. The response contains ok, status and checked_out_at. Retrying returns the original timestamp. A snapshot exposes remaining and each pool entry’s checked_out, checked_out_at and checked_out_by fields. The final stop settles valid bids or starts a draw using the full pool. The previous /checkout route is supported for compatibility.
+
+Use the stable token from the host dashboard for host requests. For member requests and links, use invitation from the current host snapshot. This changes when the host reopens an expired record. Never reuse an expired member link.
+
+Include the current cycle in bid, stop, number, control, expire and delete requests. Include the affected participant’s revision on bid, stop and resume requests. Both counters start at zero. Older actions return 409 after a member is restored or an auction reopens. Refresh before reviewing another action.
 
 Outside the API prefix, GET /healthz checks database access and returns 200 when ready or 503 on database failure.
 
 ## Control bodies
 
-Every action takes a fresh UUID key. Retry a given action with the same key. Send only the listed fields in addition to key and kind.
+Every action takes a fresh UUID key. Retry a given action with the same key. Send only the listed fields in addition to cycle, key and kind.
 
 | kind | Additional fields |
 | --- | --- |
@@ -65,5 +72,7 @@ Every action takes a fresh UUID key. Retry a given action with the same key. Sen
 | settings | hidden boolean and buffer from 0 to 600 |
 | reverse | bid_id and reason of 1 to 140 characters |
 | finish | None |
+| resume | member_id, revision and confirmed=true. Restore one member while bidding is open. |
+| reopen | seconds between 10 and 86,400 and confirmed=true. Restore all invitees and retain accepted bids. |
 
 A successful write is followed by a refreshed room snapshot. Reauthenticate on 401, check permission on 403 and refresh state on 409. Stop using the room on 410. Correct invalid fields on 422. Wait for the rate limit window on 429. Established sockets close with 4403 on revoked access or 4410 on expiry.

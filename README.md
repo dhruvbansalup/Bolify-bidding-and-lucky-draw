@@ -21,9 +21,11 @@ On macOS and Linux, use `.venv/bin/python`, `cp -n .env.example .env` and `npm`.
 2. Add members, share their PINs privately and save a group. Choose **New auction** beside the group.
 3. Enter the total value, minimum bid, increment and timer. Select name visibility and seconds added per bid.
 4. Try an invite in a separate browser profile to keep the host signed in. Local links work only on this computer. Use the [HTTPS deployment guide](docs/deployment.md) before inviting remote phones.
-5. Each bid needs confirmation. Members can check out themselves. The host can confirm checkout for a member. The last checkout ends bidding immediately.
+5. Each bid needs confirmation. Choose **Stop bidding** to watch. The host can stop or resume individual members. When everyone stops, bidding closes immediately.
+6. **Reopen auction** gives everyone more time. Accepted bids stay in place and the previous result moves to Activity. If the invitation expired, share the new link.
+7. **History** keeps completed auctions for the host. Filter by bidder participation or presence, inspect the timeline, or confirm deletion with the host password. To update that password, open **Account → Change password**.
 
-An accepted bid stays valid after checkout unless the host reverses it. For a ₹1,00,000 total, a ₹5,000 minimum and ₹2,000 surplus, the winning bid is ₹7,000 and the payout is ₹93,000. With no valid bids, the draw includes **all invited members**, even those who checked out. The payout is ₹95,000.
+An accepted bid stays valid after a member stops bidding unless the host reverses it. For a ₹1,00,000 total, a ₹5,000 minimum and ₹2,000 surplus, the winning bid is ₹7,000 and the payout is ₹93,000. With no valid bids, the draw includes **all invited members**, even those who stopped bidding. The payout is ₹95,000.
 
 ## Project map
 
@@ -36,4 +38,4 @@ An accepted bid stays valid after checkout unless the host reverses it. For a �
 | `scripts/`, `deploy/` | Local tooling and production configuration |
 | [docs/](docs/README.md) | [User guide](docs/guide.md), [हिन्दी](docs/hindi.md), [data model](docs/design.md), [API](docs/api.md), [operations](docs/operations.md) and [tests](docs/testing.md) |
 
-Run `npm test` for the Python suite and `npm run test:browser` for four Chrome workflows. Both use disposable databases. The [deployment guide](docs/deployment.md) covers PostgreSQL, private host provisioning, upgrades and recovery.
+Run `npm test` for the Python suite and `npm run test:browser` for five Chrome workflows. Both use disposable databases. The [deployment guide](docs/deployment.md) covers PostgreSQL, private host provisioning, upgrades and recovery.

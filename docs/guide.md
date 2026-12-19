@@ -19,10 +19,10 @@ Choose **New auction** beside a saved group to prefill its name and invitees. Ch
 | Settings | Set 0–600 extra seconds per accepted bid. Zero disables the buffer. A new setting applies to subsequent bids. |
 | Hide bidder names | Members see a stable number for each bidder. The host can moderate by name. After bidding closes, names are revealed beside the same numbers. Previously seen names cannot be concealed retroactively. |
 | Curved arrow beside a bid | Check the bidder, amount and time, then enter a reason and confirm. The record remains marked as reversed. The highest valid bid leads. A previously used amount can be entered again if it meets the new minimum. |
-| End auction | Immediately close bidding. The highest valid offer wins. If all bids are absent or reversed, the draw begins. Closing is final. |
-| Expire link now | Removes access immediately, including host access. Use this only when results no longer need to be visible. |
+| End auction | Immediately close bidding. The highest valid offer wins. If all bids are absent or reversed, the draw begins. The host can reopen the auction. |
+| Expire link now | Closes the member link immediately. The host retains the record in History. If used before settlement, the auction closes without awarding a result. |
 
-Time already granted stays in place after a reversal. **Activity** lists rule changes, added time, invitations, checkouts, reversals and early closure. Avoid personal information in reversal reasons. Participants can see them after bidding closes.
+Time already granted stays in place after a reversal. **Activity** lists rule changes, added time, invitations, stops, restorations, previous winners, reversals and early closure. Avoid personal information in reversal reasons. Participants can see them after bidding closes.
 
 ## Join and bid
 
@@ -34,9 +34,25 @@ The account menu lets a bidder switch accounts on the same browser. Completing a
 
 ## Stop bidding
 
-Choose **Check out** to watch without bidding again in this auction. The host can select **Check out** beside a member, including someone offline. Check the name and confirm or cancel. Checkout is final for this round and survives reloads and new sign-ins. All accepted bids still count, so someone who has checked out can win.
+Choose **Stop bidding** to watch without making new bids. The host can also stop bidding for someone offline. Both actions require confirmation. The member stays in watch mode after a refresh or sign-in. All accepted bids still count. To correct a mistake while bidding remains open, the host selects **Resume** beside the member, checks the name and confirms **Resume bidding**. The timer stays unchanged.
 
-Closing a tab or signing out leaves you eligible to bid. The remaining count includes everyone invited, including late additions and people who never opened the link. One remaining member can keep bidding. When everyone checks out, the highest valid bid wins immediately. If there is no valid bid, the draw starts immediately with **all invitees**, including those who checked out. The usual draw input window still applies.
+Closing a tab or signing out leaves you eligible to bid. The remaining count includes everyone invited, including late additions and people who never opened the link. One remaining member can keep bidding. When everyone stops bidding, the highest valid bid wins immediately. If there is no valid bid, the draw starts immediately with **all invitees**, including those who stopped bidding. The usual draw input window still applies.
+
+## Reopen an auction
+
+From the result or **History**, choose **Reopen auction**, set 10–86,400 seconds and confirm **Resume auction**. All invitees can bid again. Previous valid bids still count, including a bid at the maximum amount. Reopen during a draw to cancel that draw. A new draw starts if bidding closes again without a valid bid. Earlier results move to **Activity**. A fresh settlement replaces them at the next close.
+
+The current link works if it is still open. If the link closed automatically or manually, share the new invitation. The old one stays closed. The same room can be reopened repeatedly.
+
+## Review participation and history
+
+**Members** shows who currently has the auction open and connected, independent of whether they can still bid. A disconnected phone may take a moment to appear offline. Filter by **Online**, **Offline**, **Placed a bid** or **No bids**. Bid counts include reversed entries so the record shows who actually participated. Only valid bids affect settlement.
+
+Open **History** and search by auction or group name. Open an auction for the bid ledger, per-member participation and **Activity** timeline. To erase a completed record choose **Delete permanently**, enter the current host password and confirm. The live database loses that auction, including its invitation, roster, bids, results, member requests and activity. Directory entries, saved groups, other auctions and earlier backups remain.
+
+## Host password
+
+Open **Account → Change password** and enter your current password and a different password of 15–128 characters twice. Saving signs you out. Sign in again using the new password. Existing passwords still work until changed. A host session lasts up to 12 hours.
 
 ## Settlement
 
