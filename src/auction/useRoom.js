@@ -1,21 +1,61 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { api, onOtherLogin } from "../api";
 export function useRoom(token, host) {
   const [room, show] = useState(),
     [status, set] = useState("loading"),
     [epoch, retry] = useState(0);
   const [now, tick] = useState(0);
+  const offset = useRef(0);
+  const clock = useCallback(
+    () => performance.now() / 1000 + offset.current,
+    [],
+  );
+  const drawKey = room?.draw?.commitment;
+  const connected = status === "online";
+  useEffect(() => {
+    if (!drawKey || !connected || room.expired) return;
+    let cancelled = false;
+    async function calibrate() {
+      let best = Infinity;
+      for (let i = 0; i < 3 && !cancelled; i++) {
+        const begin = performance.now();
+        try {
+          const sample = await api("/api/clock");
+          const finish = performance.now(),
+            rtt = finish - begin;
+          if (
+            !cancelled &&
+            rtt < best &&
+            rtt < 1500 &&
+            Number.isFinite(sample.now)
+          ) {
+            best = rtt;
+            offset.current = sample.now - (begin + finish) / 2000;
+          }
+        } catch {
+          return;
+        } // Use the timestamp from the room snapshot if unavailable.
+      }
+    }
+    calibrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [drawKey, connected, epoch]);
   useEffect(() => {
     let stopped = false,
       ws,
       timeout,
       timer,
-      offset = 0;
+      syncedDraw;
     const suffix = token + "?host=" + host;
     function snap(data) {
       if (stopped) return;
-      offset = data.now - Date.now() / 1000;
-      tick(data.now);
+      if (!data.draw || data.draw.commitment !== syncedDraw) {
+        offset.current = data.now - performance.now() / 1000;
+        syncedDraw = data.draw?.commitment;
+      }
+      tick(clock());
       show(data);
       set("online");
     }
@@ -72,7 +112,7 @@ export function useRoom(token, host) {
     }
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pageshow", resume);
-    timer = setInterval(() => tick(Date.now() / 1000 + offset), 125);
+    timer = setInterval(() => tick(clock()), 125);
     start();
     return () => {
       stopped = true;
@@ -87,5 +127,5 @@ export function useRoom(token, host) {
     if (!document.hidden)
       document.documentElement.classList.remove("hiddenRoom");
   }, [room, status, epoch]);
-  return { room, status, now, refresh: () => retry((n) => n + 1) };
+  return { room, status, now, clock, refresh: () => retry((n) => n + 1) };
 }

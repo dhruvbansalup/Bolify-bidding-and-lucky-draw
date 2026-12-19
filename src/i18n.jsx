@@ -38,6 +38,8 @@ export function LanguageButton() {
   );
 }
 const errors = {
+  "Resume bidding for this member first.": "पहले इस सदस्य की बोली बहाल करें।",
+  "Draw is not waiting to start.": "ड्रॉ अभी शुरू नहीं कर सकते।",
   "Passwords do not match.": "दोनों पासवर्ड मेल नहीं खाते।",
   "Choose a different password.": "पुराने पासवर्ड से अलग पासवर्ड चुनें।",
   "Use at least 15 characters.": "कम से कम 15 अक्षर दर्ज करें।",

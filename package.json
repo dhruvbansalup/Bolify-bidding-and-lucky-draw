@@ -11,7 +11,8 @@
     "start": "node scripts/python.mjs -m uvicorn app:app --host 127.0.0.1 --port 8010 --no-access-log --log-level warning",
     "build": "node node_modules/vite/bin/vite.js build",
     "migrate": "node scripts/python.mjs -m alembic upgrade head",
-    "test": "node scripts/python.mjs -m pytest -q && npm run test:sounds",
+    "test": "node scripts/python.mjs -m pytest -q && npm run test:ui",
+    "test:ui": "node --test tests/unit/sounds.test.mjs tests/unit/wheel.test.mjs",
     "test:sounds": "node --test tests/unit/sounds.test.mjs",
     "test:browser": "npm run build && node scripts/python.mjs tests/browser/run.py",
     "format:check": "node node_modules/prettier/bin/prettier.cjs --check src tests/browser/*.mjs tests/unit/*.mjs scripts/*.mjs vite.config.js package.json"

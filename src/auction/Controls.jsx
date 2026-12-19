@@ -222,8 +222,8 @@ export function ActionModal({ room, home, refresh, action, close }) {
                     "बोली रोककर सबसे ऊँची मान्य बोली पर नतीजा तय करें?",
                   )
                 : t(
-                    "No valid bids remain. End bidding and start the lucky draw now?",
-                    "कोई मान्य बोली नहीं है। नीलामी बंद करके अभी लकी ड्रॉ शुरू करें?",
+                    "No valid bids remain. Close bidding and open the two-minute draw countdown? You can start it sooner.",
+                    "कोई मान्य बोली नहीं है। बोली बंद करके ड्रॉ की दो मिनट की उलटी गिनती शुरू करें? आप ड्रॉ पहले भी शुरू कर सकते हैं।",
                   )}
             </p>
           )}
@@ -421,8 +421,11 @@ export function History({ room, act, host, active }) {
   const eventName = (e) =>
     ({
       start: t("Auction started", "नीलामी शुरू हुई"),
+      start_draw: t("Draw started by host", "संचालक ने ड्रॉ शुरू किया"),
       bid:
-        t("Bid", "बोली") +
+        (e.detail.via_host
+          ? t("Bid placed by host", "संचालक ने बोली लगाई")
+          : t("Bid", "बोली")) +
         " · " +
         room.pool.find((m) => m.id === e.detail.member)?.name +
         " · " +
@@ -543,6 +546,11 @@ export function History({ room, act, host, active }) {
                     {clock(b.at)}
                     {b.buffer ? " · +" + b.buffer + t("s", " से") : ""}
                   </small>
+                  {b.via_host && (
+                    <small className="byHost">
+                      {t("Placed by host", "संचालक ने लगाई")}
+                    </small>
+                  )}
                   {b.reversed_at && (
                     <small className="danger">
                       {t("Reversed", "रद्द")} · {clock(b.reversed_at)}{" "}

@@ -175,3 +175,62 @@
   color: #00563c;
   border-radius: 12px;
 }
+
+.memberActions {
+  display: grid;
+  gap: 6px;
+  flex: 0 0 112px;
+}
+.memberActions .checkoutAction,
+.hostBidAction {
+  width: 100%;
+  min-height: 37px;
+}
+.hostBidAction {
+  background: #def6e8;
+  color: #00583f;
+  gap: 6px;
+  font-size: 13px;
+  border-radius: 10px;
+  border: 1px solid #c6e7d6;
+}
+.hostBidAction:hover {
+  background: #c1eed7;
+}
+.hostBidAction svg {
+  width: 16px;
+}
+.hostBidDetails {
+  padding: 15px;
+  background: #f1f8f4;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.hostBidDetails .between {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #c9e3d4;
+  font-size: 14px;
+}
+.hostOffer .fields button {
+  flex-wrap: wrap;
+  padding: 12px 8px;
+}
+.byHost {
+  color: var(--green);
+  font-weight: 600;
+}
+@media (max-width: 390px) {
+  .memberActions {
+    flex-basis: 91px;
+  }
+  .roster .listrow .memberActions .checkoutAction {
+    max-width: none;
+  }
+  .hostBidAction {
+    font-size: 12px;
+  }
+  .hostBidAction svg {
+    display: none;
+  }
+}

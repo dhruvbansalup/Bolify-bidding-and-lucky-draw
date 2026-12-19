@@ -1,7 +1,9 @@
 import { sound } from "./audio/engine";
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
-  Shuffle,
+  Play,
+  Trophy,
+  Sparkles,
   ShieldCheck,
   ExternalLink,
   Check,
@@ -10,6 +12,9 @@ import {
 import { CopyButton, ErrorText, useTask, money } from "./shared";
 import { api, pathFor } from "./api";
 import { useText } from "./i18n";
+
+import Wheel from "./auction/Wheel.jsx";
+import { revealTime } from "./auction/wheel";
 
 async function sha(text) {
   const raw = await crypto.subtle.digest(
@@ -35,13 +40,29 @@ export function Pool({ room }) {
     </div>
   );
 }
-export function Draw({ room, now, host }) {
+export function Draw({ room, now, host, clock, refresh, enabled }) {
   const t = useText();
   const { busy, error, run } = useTask(),
     [sent, set] = useState(false);
+  const startKey = useRef(null);
   const { draw, token, pool, result } = room;
-  const left = Math.max(0, Math.ceil(draw.cutoff - now));
-  const spinning = result && now < result.finished + 5;
+  const remaining = Math.max(0, Math.ceil(draw.cutoff - now));
+  const waiting = !result && remaining > 0;
+  const stop = revealTime(room);
+  const revealed = !!result && now >= stop;
+  const slot = result?.receipt?.slot;
+  const mine = pool.findIndex((m) => m.id === room.me) + 1;
+  function start() {
+    run(async () => {
+      startKey.current ??= crypto.randomUUID();
+      await api(pathFor(token) + "/control", {
+        kind: "start_draw",
+        cycle: room.cycle,
+        key: startKey.current,
+      });
+      refresh();
+    });
+  }
   function submit(e) {
     e.preventDefault();
     const number = Number(e.target.elements.number.value);
@@ -51,90 +72,129 @@ export function Draw({ room, now, host }) {
       set(true);
     });
   }
+
   return (
-    <section className="panel inside stack">
-      <h2 className="row">
-        <Shuffle />
-        {t("Lucky draw", "लकी ड्रॉ")}
-      </h2>
-      {spinning ? (
-        <div className="spin" aria-live="off">
-          <small>
-            {t("Drawing the winning slot", "विजेता का क्रमांक चुना जा रहा है")}
-          </small>
-          #{1 + (Math.floor(now * 8) % pool.length)}
+    <section className="panel drawPanel">
+      <div className="drawStage">
+        <div className="between">
+          <h2 className="row">
+            <Sparkles />
+            {t("Lucky draw", "लकी ड्रॉ")}
+          </h2>
+          <span>
+            {pool.length} {t("members", "सदस्य")}
+          </span>
         </div>
-      ) : (
-        <>
-          <p>
-            {t(
-              "No valid bids. All " +
-                pool.length +
-                " invited members are eligible. The payout is ",
-              "कोई मान्य बोली नहीं। सभी " +
-                pool.length +
-                " आमंत्रित सदस्य पात्र हैं। भुगतान है ",
-            )}
-            {money(room.value - room.minimum)}.
-          </p>
-          {left > 0 ? (
+        <Wheel
+          count={pool.length}
+          start={draw.spin_at ?? draw.cutoff}
+          stop={stop}
+          slot={slot}
+          clock={clock}
+          waiting={waiting}
+          revealed={revealed}
+          remaining={remaining}
+        />
+        <div className="drawCaption" aria-live="polite">
+          {revealed ? (
+            <strong className="drawWinner">
+              <Trophy />
+              {pool[slot - 1].name}
+              {mine === slot ? t(" (you)", " (आप)") : ""}
+            </strong>
+          ) : waiting ? (
+            mine ? (
+              t("Your slot", "आपका क्रमांक") + " #" + mine
+            ) : (
+              t(
+                "All invited members are in the draw",
+                "सभी आमंत्रित सदस्य ड्रॉ में हैं",
+              )
+            )
+          ) : (
+            t("Choosing the winning slot…", "विजेता का क्रमांक चुना जा रहा है…")
+          )}
+        </div>
+        <div className="drawPayout">
+          {t("Winner receives", "विजेता को मिलेंगे")}{" "}
+          <b>{money(room.value - room.minimum)}</b>
+        </div>
+      </div>
+      {waiting && (
+        <div className="inside stack">
+          {host ? (
             <>
-              <b>
+              <button
+                className="primary"
+                disabled={busy || !enabled}
+                onClick={start}
+              >
+                <Play />
+                {t("Start draw now", "ड्रॉ अभी शुरू करें")}
+              </button>
+              <p>
                 {t(
-                  "Number entry closes in " + left + "s",
-                  "अंक भेजने के लिए " + left + " सेकंड बाकी हैं",
+                  "Starting now closes number entry for everyone. Otherwise the wheel spins when the timer reaches zero.",
+                  "अभी शुरू करने पर कोई और अंक नहीं भेज सकेगा। समय पूरा होने पर पहिया अपने आप घूमेगा।",
                 )}
-              </b>
-              {!host &&
-                (draw.submitted || sent ? (
-                  <p className="row">
-                    <Check />
-                    {t("Your number is sealed.", "आपका अंक सुरक्षित है।")}
-                  </p>
-                ) : (
-                  <form onSubmit={submit} className="row">
-                    <input
-                      name="number"
-                      aria-label={t("Optional number", "वैकल्पिक अंक")}
-                      type="number"
-                      inputMode="numeric"
-                      min="1"
-                      max="99"
-                      required
-                      placeholder={t("Optional · 1 to 99", "वैकल्पिक · 1 से 99")}
-                    />
-                    <button className="primary" disabled={busy}>
-                      {t("Submit", "भेजें")}
-                    </button>
-                  </form>
-                ))}
+              </p>
             </>
           ) : (
             <p>
               {t(
-                "Numbers locked. Waiting for the public round…",
-                "अंक दर्ज हो गए। सार्वजनिक राउंड की प्रतीक्षा है…",
+                "You're in the draw even without a number. The host can start early.",
+                "बिना अंक भेजे भी आप ड्रॉ में शामिल हैं। संचालक ड्रॉ जल्दी शुरू कर सकते हैं।",
               )}
             </p>
           )}
+          {!host &&
+            (draw.submitted || sent ? (
+              <p className="row">
+                <Check />
+                {t("Your number is sealed.", "आपका अंक सुरक्षित है।")}
+              </p>
+            ) : (
+              <form onSubmit={submit} className="row">
+                <input
+                  name="number"
+                  aria-label={t("Optional number", "वैकल्पिक अंक")}
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="99"
+                  required
+                  placeholder={t("Optional · 1 to 99", "वैकल्पिक · 1 से 99")}
+                />
+                <button className="primary" disabled={busy || !enabled}>
+                  {t("Submit", "भेजें")}
+                </button>
+              </form>
+            ))}
+
           <ErrorText text={error} />
-        </>
+          <h3>{t("Fixed draw order", "ड्रॉ का तय क्रम")}</h3>
+          <Pool room={room} />
+          <details className="drawProof">
+            <summary>{t("Draw details", "ड्रॉ का विवरण")}</summary>
+            <div className="calc">
+              <b>
+                {t("Scheduled drand round", "निर्धारित drand राउंड")} #
+                {draw.round}
+              </b>
+              <small>
+                {t(
+                  "An early start selects an earlier round when available. The backup seed commitment stays the same.",
+                  "जल्दी शुरू करने पर उपलब्ध होने पर पहले का राउंड चुना जाएगा। वैकल्पिक सीड का हैश वही रहेगा।",
+                )}
+              </small>
+              <code>{draw.commitment}</code>
+            </div>
+          </details>
+        </div>
       )}
-      <div className="calc">
-        <b>
-          {t("drand round", "drand राउंड")} #{draw.round}
-        </b>
-        <small>
-          {t("Backup seed commitment", "वैकल्पिक सीड का पहले से प्रकाशित हैश")}
-        </small>
-        <code>{draw.commitment}</code>
-      </div>
-      <h3>{t("Fixed draw order", "ड्रॉ का तय क्रम")}</h3>
-      <Pool room={room} />
     </section>
   );
 }
-
 export function Receipt({ room }) {
   const t = useText();
   const { result, draw, pool } = room,

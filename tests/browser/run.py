@@ -58,6 +58,8 @@ def main():
                 suite = ["host"]
             elif sys.argv[1:] == ["--sounds-only"]:
                 suite = ["sounds"]
+            elif sys.argv[1:] == ["--draw-only"]:
+                suite = ["draw"]
             else:
                 suite = SUITE
             for name in suite:

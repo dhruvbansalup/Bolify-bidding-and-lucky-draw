@@ -13,6 +13,7 @@ import { useText } from "./i18n";
 import { money, timeLeft, Notice, CopyButton } from "./shared";
 import { Join } from "./accounts/Login";
 import { Top } from "./Host";
+import { revealTime } from "./auction/wheel";
 import { Draw, Receipt } from "./Draw";
 import { useAuctionSounds } from "./audio/useAuctionSounds";
 import { useRoom } from "./auction/useRoom";
@@ -23,7 +24,7 @@ import { BidPanel, Roster } from "./auction/Participation";
 export default function Room({ token, home, go, refreshHome, onJoined }) {
   const host = !!home,
     t = useText();
-  const { room, status, now, refresh } = useRoom(token, host);
+  const { room, status, now, refresh, clock } = useRoom(token, host);
   const [action, setAction] = useState(null),
     [switching, switchUser] = useState(false);
   useAuctionSounds(room, switching ? "switching" : status, now);
@@ -68,7 +69,7 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
   const left = Math.max(0, Math.ceil(end - now));
   const active = room.status === "ACTIVE";
   const expired = room.expired || now >= room.expiry;
-  const drawing = !expired && draw && (!result || now < result.finished + 5);
+  const drawing = !expired && draw && now < revealTime(room);
   const ended = result && !drawing;
   const winner = ended ? result.winner : latest?.member;
   const url = invite(room.invitation);
@@ -134,7 +135,7 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
             <CopyButton value={url}>{t("Copy link", "लिंक कॉपी करें")}</CopyButton>
           )}
         </div>
-        {host && !active && (
+        {host && !active && !drawing && (
           <div className="reopenBar">
             <div className="grow">
               <b>
@@ -173,7 +174,7 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
               )}
             </p>
           )}
-        {room.remaining === 0 && !active && (
+        {room.remaining === 0 && !active && !drawing && (
           <div className="closedNotice" role="status">
             {t(
               "Everyone stopped bidding. The auction closed early.",
@@ -188,79 +189,100 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
         )}
         <div className="layout">
           <div className="stack leftcol">
-            <section className="score">
-              <svg
-                viewBox="0 0 650 240"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                {Array.from({ length: 30 }, (_, i) => (
-                  <path
-                    key={i}
-                    d={
-                      "M " +
-                      (100 + i * 9) +
-                      " 255 Q 380 " +
-                      (110 - i * 7) +
-                      " 530 " +
-                      (198 - i * 2) +
-                      " T 715 " +
-                      (20 + i * 6)
-                    }
-                  />
-                ))}
-              </svg>
-              <div className="between">
-                <span>
-                  {ended && latest
-                    ? t("Winning bid", "विजयी बोली")
-                    : latest
-                      ? t("Highest bid", "सबसे ऊँची बोली")
-                      : t("Minimum bid", "न्यूनतम बोली")}
-                </span>
-                <span className="row">
-                  <Timer />
-                  {ended || expired
-                    ? t("Closed", "बंद")
-                    : drawing
-                      ? t("Draw", "ड्रॉ")
-                      : timeLeft(left)}
-                </span>
-              </div>
-              <strong key={total}>{money(total)}</strong>
-              <div className="row leader">
-                {winner ? (
-                  <>
-                    <Crown />
-                    {ended
-                      ? t("Winner", "विजेता")
-                      : t("Leading", "सबसे आगे")} · {name(winner)}
-                    {winner === me ? t(" (you)", " (आप)") : ""}
-                  </>
-                ) : drawing ? (
-                  t("No bids were placed", "कोई बोली नहीं लगी")
-                ) : (
-                  t("Waiting for the first bid", "पहली बोली का इंतज़ार")
-                )}
-              </div>
-              <div className="scorefoot between">
-                <span>
-                  {t("Total value", "कुल राशि")} <b>{money(value)}</b>
-                </span>
-                <span>
-                  {active
-                    ? t("Next bid", "अगली बोली")
-                    : t("Minimum bid", "न्यूनतम बोली")}{" "}
-                  <b>
+            {drawing || (draw && result) ? (
+              <Draw
+                key={room.cycle}
+                room={room}
+                now={now}
+                clock={clock}
+                host={host}
+                refresh={refresh}
+                enabled={status === "online"}
+              />
+            ) : (
+              <section className="score">
+                <svg
+                  viewBox="0 0 650 240"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: 30 }, (_, i) => (
+                    <path
+                      key={i}
+                      d={
+                        "M " +
+                        (100 + i * 9) +
+                        " 255 Q 380 " +
+                        (110 - i * 7) +
+                        " 530 " +
+                        (198 - i * 2) +
+                        " T 715 " +
+                        (20 + i * 6)
+                      }
+                    />
+                  ))}
+                </svg>
+                <div className="between">
+                  <span>
+                    {ended && latest
+                      ? t("Winning bid", "विजयी बोली")
+                      : latest
+                        ? t("Highest bid", "सबसे ऊँची बोली")
+                        : t("Minimum bid", "न्यूनतम बोली")}
+                  </span>
+                  <span className="row">
+                    <Timer />
+                    {ended || expired
+                      ? t("Closed", "बंद")
+                      : drawing
+                        ? t("Draw", "ड्रॉ")
+                        : timeLeft(left)}
+                  </span>
+                </div>
+                <strong key={total}>{money(total)}</strong>
+                <div className="row leader">
+                  {winner ? (
+                    <>
+                      <Crown />
+                      {ended
+                        ? t("Winner", "विजेता")
+                        : t("Leading", "सबसे आगे")} · {name(winner)}
+                      {winner === me ? t(" (you)", " (आप)") : ""}
+                    </>
+                  ) : drawing ? (
+                    t("No bids were placed", "कोई बोली नहीं लगी")
+                  ) : (
+                    t("Waiting for the first bid", "पहली बोली का इंतज़ार")
+                  )}
+                </div>
+                <div className="scorefoot between">
+                  <span>
+                    {t("Total value", "कुल राशि")} <b>{money(value)}</b>
+                  </span>
+                  <span>
                     {active
-                      ? total + step <= value
-                        ? money(total + step)
-                        : t("Limit", "सीमा")
-                      : money(minimum)}
-                  </b>
-                </span>
-              </div>
-            </section>
+                      ? t("Next bid", "अगली बोली")
+                      : t("Minimum bid", "न्यूनतम बोली")}{" "}
+                    <b>
+                      {active
+                        ? total + step <= value
+                          ? money(total + step)
+                          : t("Limit", "सीमा")
+                        : money(minimum)}
+                    </b>
+                  </span>
+                </div>
+              </section>
+            )}
+            {host && drawing && (
+              <button
+                className="textbtn"
+                onClick={() => act({ kind: "reopen" })}
+              >
+                <RotateCcw />
+                {t("Reopen auction", "नीलामी फिर खोलें")}
+              </button>
+            )}
             {host && (
               <div className="mobileTools">
                 {active && <Tools room={room} act={act} />}
@@ -293,9 +315,7 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
                 )}
               </>
             )}
-            {drawing ? (
-              <Draw key={room.cycle} room={room} now={now} host={host} />
-            ) : (
+            {!drawing && (
               <>
                 <section className="panel inside math">
                   <h2>
@@ -328,7 +348,12 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
                 {ended && result.receipt && <Receipt room={room} />}
               </>
             )}
-            <History room={publicRoom} host={host} active={active} act={act} />
+            <History
+              room={drawing ? { ...publicRoom, result: null } : publicRoom}
+              host={host}
+              active={active}
+              act={act}
+            />
           </div>
           <aside className="stack">
             {host && (
@@ -357,18 +382,27 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
                     >
                       {t("Copy WhatsApp invite", "WhatsApp निमंत्रण कॉपी करें")}
                     </CopyButton>
-                    <small>
-                      {t("Link expires ", "लिंक की समाप्ति ")}
-                      {new Date(room.expiry * 1000).toLocaleString(
-                        t("en-IN", "hi-IN"),
-                        {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        },
-                      )}
-                    </small>
+                    {drawing ? (
+                      <small>
+                        {t(
+                          "Result viewing time starts when the wheel stops.",
+                          "नतीजा देखने का समय पहिया रुकने पर शुरू होगा।",
+                        )}
+                      </small>
+                    ) : (
+                      <small>
+                        {t("Link expires ", "लिंक की समाप्ति ")}
+                        {new Date(room.expiry * 1000).toLocaleString(
+                          t("en-IN", "hi-IN"),
+                          {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          },
+                        )}
+                      </small>
+                    )}
                   </section>
                 )}
               </>
@@ -389,7 +423,7 @@ export default function Room({ token, home, go, refreshHome, onJoined }) {
                 {t("Expire link now", "लिंक अभी बंद करें")}
               </button>
             )}
-            {host && ["ENDED", "EXPIRED"].includes(room.status) && (
+            {host && !drawing && ["ENDED", "EXPIRED"].includes(room.status) && (
               <button
                 className="danger textbtn deleteRoom"
                 onClick={() => act({ kind: "delete", cycle: room.cycle })}

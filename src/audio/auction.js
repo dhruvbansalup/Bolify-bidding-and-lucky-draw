@@ -1,3 +1,5 @@
+import { revealTime } from "../auction/wheel.js";
+
 // Choose a single cue when one transaction changes several things. Only compare
 // consecutive live snapshots, never replay a room's existing bids or activity.
 export function auctionFrame(room, now) {
@@ -5,11 +7,13 @@ export function auctionFrame(room, now) {
   if (room.expired || status === "EXPIRED" || now >= room.expiry)
     return { room, phase: "expired" };
   if (result) {
-    const remaining = result.finished + 5 - now;
+    const remaining = revealTime(room) - now;
     if (draw && remaining > 0)
       return { room, phase: "spin", step: Math.ceil(remaining * 2) };
     return { room, phase: "result" };
   }
+  if (status === "LUCKY_DRAW" && draw && now >= draw.cutoff)
+    return { room, phase: "spin", step: Math.ceil((draw.cutoff - now) * 2) };
   if (status === "LUCKY_DRAW" && draw)
     return {
       room,

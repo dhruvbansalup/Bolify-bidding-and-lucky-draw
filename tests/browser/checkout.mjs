@@ -136,7 +136,7 @@ try {
   await a.locator(".watching").waitFor();
   await click(b, "Stop bidding");
   await modal(b)
-    .getByText(/lucky draw will start immediately/)
+    .getByText(/draw will start in two minutes/)
     .waitFor();
   await click(b, "Confirm stop");
   await Promise.all([a, b].map((p) => p.locator(".pool").waitFor()));
@@ -153,7 +153,7 @@ try {
   await shot(a, "checkout-draw");
   assert.deepEqual(errors, []);
   console.log(
-    "Hindi checkout and immediate zero-bid draw with both invitees passed",
+    "Hindi checkout and zero-bid draw countdown with both invitees passed",
   );
 } catch (e) {
   for (const page of [h, a, b])

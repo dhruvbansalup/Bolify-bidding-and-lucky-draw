@@ -103,8 +103,8 @@ function StopButton({ room, member, host = false, disabled, refresh }) {
                         "यह अंतिम सदस्य है। अभी सबसे ऊँची मान्य बोली जीत जाएगी।",
                       )
                     : t(
-                        "No other bidders remain. The lucky draw will start immediately.",
-                        "यह अंतिम सदस्य है। लकी ड्रॉ अभी शुरू हो जाएगा।",
+                        "No other bidders remain. The draw will start in two minutes unless the host starts it sooner.",
+                        "यह अंतिम सदस्य है। लकी ड्रॉ दो मिनट में शुरू होगा। संचालक इसे पहले शुरू कर सकते हैं।",
                       )}
                 </strong>
               )}
@@ -135,13 +135,13 @@ function StopButton({ room, member, host = false, disabled, refresh }) {
   );
 }
 
-export function BidPanel({ room, disabled, refresh }) {
+export function BidPanel({ room, disabled, refresh, proxy, done }) {
   const t = useText();
   const { busy, error, run, err } = useTask();
   const [custom, edit] = useState("");
   const [review, ask] = useState(null);
   const pending = useRef(null);
-  const mine = room.pool.find((m) => m.id === room.me);
+  const mine = proxy || room.pool.find((m) => m.id === room.me);
   const latest = room.bids.find((b) => !b.reversed_at);
   const { step, value, token } = room;
   const total = latest?.amount ?? room.minimum;
@@ -170,13 +170,18 @@ export function BidPanel({ room, disabled, refresh }) {
         key: crypto.randomUUID(),
         cycle: room.cycle,
         revision: mine.revision,
+        ...(proxy ? { member_id: mine.id } : {}),
         confirmed: true,
       };
     run(async () => {
-      await api(pathFor(token) + "/bid", pending.current);
+      await api(
+        pathFor(token) + (proxy ? "/host-bid" : "/bid"),
+        pending.current,
+      );
       pending.current = null;
       ask(null);
       edit("");
+      done?.();
       refresh();
     });
   }
@@ -200,16 +205,37 @@ export function BidPanel({ room, disabled, refresh }) {
       </section>
     );
   return (
-    <section className="panel inside bidbox">
-      <div className="between bidHeading">
-        <h2>{t("Place a bid", "बोली लगाएँ")}</h2>
-        <StopButton
-          room={room}
-          member={mine}
-          disabled={blocked}
-          refresh={refresh}
-        />
-      </div>
+    <section className={proxy ? "bidbox hostOffer" : "panel inside bidbox"}>
+      {proxy ? (
+        <div className="hostBidDetails">
+          <div className="row">
+            <span className="number">#{mine.number}</span>
+            <div>
+              <b>{mine.name}</b>
+              <small>
+                +91 {mine.phone} ·{" "}
+                {mine.online ? t("Online", "ऑनलाइन") : t("Offline", "ऑफ़लाइन")}
+              </small>
+            </div>
+          </div>
+          <div className="between">
+            <span>{t("Next bid", "अगली बोली")}</span>
+            <b>
+              {floor <= value ? money(floor) : t("Limit reached", "सीमा पूरी")}
+            </b>
+          </div>
+        </div>
+      ) : (
+        <div className="between bidHeading">
+          <h2>{t("Place a bid", "बोली लगाएँ")}</h2>
+          <StopButton
+            room={room}
+            member={mine}
+            disabled={blocked}
+            refresh={refresh}
+          />
+        </div>
+      )}
       {floor > value ? (
         <p>{t("The maximum bid has been reached.", "अधिकतम बोली लग चुकी है।")}</p>
       ) : (
@@ -259,7 +285,11 @@ export function BidPanel({ room, disabled, refresh }) {
       {!review && <ErrorText text={error} />}
       {review && (
         <Modal
-          title={t("Confirm your bid", "बोली की पुष्टि करें")}
+          title={
+            proxy
+              ? t("Confirm bid for ", "बोली की पुष्टि करें · ") + mine.name
+              : t("Confirm your bid", "बोली की पुष्टि करें")
+          }
           close={() => {
             if (!busy) ask(null);
           }}
@@ -268,11 +298,17 @@ export function BidPanel({ room, disabled, refresh }) {
             <div className="offerReview">
               <div className="row">
                 <Gavel />
-                {t("Your total bid", "आपकी कुल बोली")}
+                {proxy
+                  ? "#" + mine.number + " · " + mine.name
+                  : t("Your total bid", "आपकी कुल बोली")}
               </div>
               <strong>{money(review.amount)}</strong>
               <div className="between">
-                <span>{t("If you win, you receive", "जीतने पर आपको मिलेंगे")}</span>
+                <span>
+                  {proxy
+                    ? t("If they win, they receive", "जीतने पर सदस्य को मिलेंगे")
+                    : t("If you win, you receive", "जीतने पर आपको मिलेंगे")}
+                </span>
                 <b>{money(value - review.amount)}</b>
               </div>
             </div>
@@ -285,10 +321,15 @@ export function BidPanel({ room, disabled, refresh }) {
               </div>
             ) : (
               <p>
-                {t(
-                  "Your bid will be recorded when you confirm.",
-                  "पुष्टि करते ही आपकी बोली दर्ज हो जाएगी।",
-                )}
+                {proxy
+                  ? t(
+                      "Only confirm if this member asked you to bid. Everyone will see that the host placed this bid.",
+                      "सदस्य के कहने पर ही पुष्टि करें। सभी को दिखेगा कि यह बोली संचालक ने लगाई है।",
+                    )
+                  : t(
+                      "Your bid will be recorded when you confirm.",
+                      "पुष्टि करते ही आपकी बोली दर्ज हो जाएगी।",
+                    )}
               </p>
             )}
             {!stale && <ErrorText text={error} />}
@@ -401,6 +442,38 @@ function ResumeButton({ room, member, refresh, disabled }) {
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function HostBidButton({ room, member, enabled, refresh }) {
+  const t = useText();
+  const [open, show] = useState(false);
+  return (
+    <>
+      <button
+        className="hostBidAction"
+        disabled={!enabled}
+        aria-label={t("Bid for ", "इनके लिए बोली लगाएँ · ") + member.name}
+        onClick={() => show(true)}
+      >
+        <Gavel />
+        {t("Place bid", "बोली लगाएँ")}
+      </button>
+      {open && (
+        <Modal
+          title={t("Bid for a member", "सदस्य की ओर से बोली")}
+          close={() => show(false)}
+        >
+          <BidPanel
+            room={room}
+            proxy={member}
+            done={() => show(false)}
+            disabled={!enabled}
+            refresh={refresh}
+          />
         </Modal>
       )}
     </>
@@ -532,13 +605,21 @@ export function Roster({ room, host, enabled, refresh }) {
             />
           )}
           {host && active && !m.checked_out && (
-            <StopButton
-              room={room}
-              member={m}
-              host
-              disabled={!enabled}
-              refresh={refresh}
-            />
+            <div className="memberActions">
+              <HostBidButton
+                room={room}
+                member={m}
+                enabled={enabled}
+                refresh={refresh}
+              />
+              <StopButton
+                room={room}
+                member={m}
+                host
+                disabled={!enabled}
+                refresh={refresh}
+              />
+            </div>
           )}
         </div>
       ))}
