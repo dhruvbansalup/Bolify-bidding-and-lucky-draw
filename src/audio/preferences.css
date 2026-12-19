@@ -1,0 +1,137 @@
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.soundButton {
+  width: 41px;
+  height: 41px;
+  color: var(--green);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.soundButton:hover {
+  background: var(--light);
+}
+.soundButton svg {
+  width: 19px;
+  height: 19px;
+}
+.soundLevel {
+  padding: 12px 16px 4px;
+  border-radius: 14px;
+  background: #edf8f2;
+  margin-bottom: 8px;
+}
+.soundLevel label {
+  font-weight: 650;
+}
+.soundLevel input[type="range"] {
+  cursor: pointer;
+  accent-color: var(--green);
+  min-height: 38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.soundLevel input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.soundOption {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.soundOption small {
+  margin-top: 3px;
+  line-height: 1.5;
+}
+.soundOption input[role="switch"] {
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  background: #aab9b2;
+  margin: 0;
+  border-radius: 20px;
+  flex-shrink: 0;
+  transition: background 0.16s;
+}
+.soundOption input:checked {
+  background: var(--green);
+}
+.soundOption input::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  margin: 3px;
+  transition: transform 0.16s;
+}
+.soundOption input:checked::before {
+  transform: translateX(18px);
+}
+.soundSettings .dialogActions {
+  margin-top: 20px;
+}
+.soundSettings .secondary svg {
+  width: 16px;
+}
+@media (max-width: 1100px) {
+  .top .account {
+    gap: 10px;
+  }
+  .top nav {
+    gap: 10px;
+  }
+}
+@media (max-width: 960px) {
+  .top .profile span:last-child {
+    display: none;
+  }
+  .top nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  .preferences {
+    gap: 6px;
+  }
+  .soundButton {
+    height: 36px;
+    width: 36px;
+  }
+  .formside .preferences button {
+    color: white;
+    background: #ffffff12;
+    border-color: #ffffff55;
+  }
+}
+@media (max-width: 380px) {
+  .top .account {
+    gap: 6px;
+  }
+  .top .preferences .language {
+    padding-inline: 8px;
+  }
+  .top .preferences .language svg {
+    display: none;
+  }
+  .top .brand {
+    font-size: 21px;
+    gap: 5px;
+  }
+  .top .brand img {
+    width: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soundOption input,
+  .soundOption input::before {
+    transition: none;
+  }
+}

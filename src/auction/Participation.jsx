@@ -221,6 +221,7 @@ export function BidPanel({ room, disabled, refresh }) {
                 key={x}
                 className={x === 1 ? "primary" : "soft"}
                 disabled={blocked || total + step * x > value}
+                data-cue="review"
                 onClick={() => preview(total + step * x)}
               >
                 +{money(step * x)} <span>→ {money(total + step * x)}</span>
@@ -248,7 +249,7 @@ export function BidPanel({ room, disabled, refresh }) {
                 onChange={(e) => edit(e.target.value)}
               />
             </div>
-            <button className="secondary" disabled={blocked}>
+            <button className="secondary" data-cue="review" disabled={blocked}>
               {t("Bid", "बोली लगाएँ")}
               <ArrowUpRight />
             </button>

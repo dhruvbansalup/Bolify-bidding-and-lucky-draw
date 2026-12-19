@@ -14,17 +14,19 @@ import { money, timeLeft, Notice, CopyButton } from "./shared";
 import { Join } from "./accounts/Login";
 import { Top } from "./Host";
 import { Draw, Receipt } from "./Draw";
+import { useAuctionSounds } from "./audio/useAuctionSounds";
 import { useRoom } from "./auction/useRoom";
 import { History, ActionModal, Tools, Waiting } from "./auction/Controls";
 
 import { BidPanel, Roster } from "./auction/Participation";
 
-export default function Room({ token, home, go, refreshHome }) {
+export default function Room({ token, home, go, refreshHome, onJoined }) {
   const host = !!home,
     t = useText();
   const { room, status, now, refresh } = useRoom(token, host);
   const [action, setAction] = useState(null),
     [switching, switchUser] = useState(false);
+  useAuctionSounds(room, switching ? "switching" : status, now);
   if (status === "gone" || (!host && room && now >= room.expiry))
     return (
       <Notice title={t("Link unavailable", "लिंक उपलब्ध नहीं है")}>
@@ -47,7 +49,7 @@ export default function Room({ token, home, go, refreshHome }) {
         <a href="/">{t("Sign in again", "दोबारा साइन इन करें")}</a>
       </Notice>
     ) : (
-      <Join token={token} />
+      <Join token={token} onJoined={onJoined} />
     );
   if (!room)
     return (

@@ -1,3 +1,4 @@
+import { sound } from "./audio/engine";
 import React, { useState } from "react";
 import {
   Shuffle,
@@ -46,6 +47,7 @@ export function Draw({ room, now, host }) {
     const number = Number(e.target.elements.number.value);
     run(async () => {
       await api(pathFor(token) + "/number", { number, cycle: room.cycle });
+      sound("saved");
       set(true);
     });
   }
@@ -201,12 +203,15 @@ export function Receipt({ room }) {
       const sum = Object.values(r.inputs).reduce((a, b) => a + b, 0);
       const external = parseInt(source?.slice(-6), 16);
       const index = (external + sum) % pool.length;
-      set(
+      const valid =
         source === r.random &&
-          external === r.external &&
-          sum === r.crowd &&
-          index + 1 === r.slot &&
-          pool[index].id === result.winner
+        external === r.external &&
+        sum === r.crowd &&
+        index + 1 === r.slot &&
+        pool[index].id === result.winner;
+      sound(valid ? "saved" : "error");
+      set(
+        valid
           ? t(
               "Verified. The source and winning slot match.",
               "सत्यापित। स्रोत और विजयी क्रमांक सही हैं।",
@@ -217,6 +222,7 @@ export function Receipt({ room }) {
             ),
       );
     } catch {
+      sound("error");
       set(
         t(
           "Unable to check the source. Try again on a secure connection.",

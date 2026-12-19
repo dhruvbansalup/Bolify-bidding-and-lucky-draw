@@ -26,7 +26,8 @@ import { Groups, Members, GroupForm, MemberForm } from "./accounts/Directory";
 import PasswordForm from "./accounts/PasswordForm";
 import Archive from "./auction/Archive";
 import Create from "./auction/Create";
-import { LanguageButton, useText } from "./i18n";
+import { useText } from "./i18n";
+import Preferences from "./audio/Preferences";
 
 export function Top({ home, tab, go, name, switchUser }) {
   const [menu, open] = useState(false),
@@ -57,7 +58,7 @@ export function Top({ home, tab, go, name, switchUser }) {
           </nav>
         )}
         <div className="row account">
-          <LanguageButton />
+          <Preferences />
           <button
             className="profile"
             onClick={() => open(true)}

@@ -1,3 +1,4 @@
+import { sound } from "../audio/engine";
 import React, { useState } from "react";
 import {
   Pencil,
@@ -32,6 +33,7 @@ export function MemberForm({ member, refresh, close, onAdded }) {
         ? await api("/api/members/" + member.id + "/reset", {})
         : await api("/api/members", values);
       save({ ...values, ...out });
+      sound("saved");
       await refresh();
       onAdded?.(out.id);
     });
@@ -206,6 +208,7 @@ export function GroupForm({ group, home, refresh, close }) {
         prefix + (deleting ? "/delete" : ""),
         deleting ? {} : { name, members },
       );
+      sound(deleting ? "remove" : "saved");
       await refresh();
       close();
     });

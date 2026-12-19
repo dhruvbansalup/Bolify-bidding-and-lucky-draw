@@ -1,3 +1,4 @@
+import { sound } from "../audio/engine";
 import React, { useState, useRef } from "react";
 import {
   UserPlus,
@@ -73,6 +74,8 @@ export function ActionModal({ room, home, refresh, action, close }) {
           ...data,
           key: pending.current.key,
         });
+      if (kind === "delete") sound("remove");
+      if (kind === "expire") sound("closed", "live");
       close(true);
     });
   }
@@ -338,9 +341,13 @@ export function Waiting({ room }) {
   const t = useText(),
     { busy, error, run } = useTask();
   function decide(entry, decision) {
-    run(() =>
-      api(pathFor(room.token) + "/entry/" + entry.key + "/" + decision, {}),
-    );
+    run(async () => {
+      await api(
+        pathFor(room.token) + "/entry/" + entry.key + "/" + decision,
+        {},
+      );
+      sound(decision === "approved" ? "saved" : "remove");
+    });
   }
   if (!room.waiting.length) return null;
   return (

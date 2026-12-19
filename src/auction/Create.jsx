@@ -1,3 +1,4 @@
+import { sound } from "../audio/engine";
 import React, { useState } from "react";
 import { EyeOff, Gavel, Timer, Settings2 } from "lucide-react";
 import { Modal, ErrorText, money, useTask } from "../shared";
@@ -68,6 +69,7 @@ export default function Create({ home, refresh, group, close, open }) {
         group_id: gid || null,
         hidden: !!data.hidden,
       });
+      sound("open", "live");
       open(room.token);
     });
   }

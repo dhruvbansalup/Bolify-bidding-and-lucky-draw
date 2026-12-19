@@ -38,7 +38,7 @@
 .account {
   gap: 22px;
 }
-.formside > .language {
+.formside > .preferences {
   position: absolute;
   right: 5%;
   top: 3%;
@@ -233,10 +233,12 @@ select {
   .art .brand {
     top: calc(50% - 18px);
   }
-  .formside > .language {
+  .formside > .preferences {
     top: -53px;
     right: auto;
     left: 6%;
+  }
+  .formside .preferences .language {
     background: #fff1;
     color: white;
     border-color: #fff5;

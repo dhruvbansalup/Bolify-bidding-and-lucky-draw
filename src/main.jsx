@@ -1,3 +1,4 @@
+import { installSounds } from "./audio/engine";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { HostLogin } from "./accounts/Login";
@@ -10,9 +11,13 @@ import "./style.css";
 import "./workspace.css";
 import "./auction/history.css";
 
+const uninstallSounds = installSounds();
+if (import.meta.hot) import.meta.hot.dispose(uninstallSounds);
+
 const invited = location.pathname.split("/b/")[1];
 const routeNow = () => location.hash.slice(1) || "Auctions";
 function App() {
+  const [visit, nextVisit] = useState(0);
   const [home, set] = useState(null),
     [route, page] = useState(routeNow),
     [failed, fail] = useState(false),
@@ -84,7 +89,15 @@ function App() {
         </button>
       </Notice>
     );
-  if (invited) return <Room token={invited} />;
+  // Remount the member view without discarding the audio context unlocked on sign-in.
+  if (invited)
+    return (
+      <Room
+        key={visit}
+        token={invited}
+        onJoined={() => nextVisit((n) => n + 1)}
+      />
+    );
   if (failed)
     return (
       <Notice title={t("Unable to connect", "कनेक्शन नहीं हो पाया")}>

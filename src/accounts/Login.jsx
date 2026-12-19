@@ -11,7 +11,9 @@ import {
 import art from "../assets/gavel.jpg";
 import { api, pathFor } from "../api";
 import { Brand, Phone, ErrorText, useTask } from "../shared";
-import { LanguageButton, useText } from "../i18n";
+import { useText } from "../i18n";
+import Preferences from "../audio/Preferences";
+import { sound } from "../audio/engine";
 export function Frame({ children }) {
   const t = useText();
   return (
@@ -21,7 +23,7 @@ export function Frame({ children }) {
         <Brand />
       </aside>
       <section className="formside">
-        <LanguageButton />
+        <Preferences />
         <div className="authform">{children}</div>
         <div className="secure">
           <LockKeyhole />
@@ -43,6 +45,7 @@ export function HostLogin({ setup, refresh }) {
       if (location.hash === "#password-changed")
         history.replaceState({}, "", "/");
       await refresh();
+      sound("saved");
     });
   }
   return (
@@ -139,7 +142,7 @@ export function HostLogin({ setup, refresh }) {
     </Frame>
   );
 }
-export function Join({ token, refresh }) {
+export function Join({ token, onJoined }) {
   const t = useText();
   const [phone, setPhone] = useState(""),
     [pin, setPin] = useState(""),
@@ -150,8 +153,9 @@ export function Join({ token, refresh }) {
     if (phone.length !== 10) return err("Enter your 10-digit mobile number.");
     run(async () => {
       const out = await api(path + "/join", ask ? { phone } : { phone, pin });
+      sound("saved");
       if (out.key) setWait(out);
-      else location.reload();
+      else onJoined();
     });
   }
   useEffect(() => {
@@ -162,7 +166,10 @@ export function Join({ token, refresh }) {
       try {
         const r = await api(path + "/entry/" + wait.key + "/check", {});
         if (!active) return;
-        if (r.status === "approved") return location.reload();
+        if (r.status === "approved") {
+          sound("saved");
+          return onJoined();
+        }
         if (r.status !== "pending") {
           setWait(null);
           return err("Request declined. Contact your host.");

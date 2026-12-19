@@ -60,7 +60,11 @@ export function useRoom(token, host) {
       }
     }
     function resume() {
-      if (!document.hidden) retry((n) => n + 1);
+      if (!document.hidden) {
+        // Treat the next fetch as a fresh baseline, just like a socket reconnect.
+        set((current) => (current === "online" ? "syncing" : current));
+        retry((n) => n + 1);
+      }
     }
     function hide() {
       if (document.hidden) document.documentElement.classList.add("hiddenRoom");

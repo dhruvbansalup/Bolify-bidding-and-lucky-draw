@@ -11,6 +11,7 @@ import {
   Clock3,
   ChevronLeft,
 } from "lucide-react";
+import { sound } from "./audio/engine";
 import { LanguageButton, useText, errorText } from "./i18n";
 
 export const money = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -64,6 +65,9 @@ export function useTask() {
   return { busy, run, error, err };
 }
 export function ErrorText({ text }) {
+  useEffect(() => {
+    if (text) sound("error");
+  }, [text]);
   const t = useText();
   return text ? (
     <div role="alert" className="error">
@@ -83,9 +87,15 @@ export function Modal({ title, close, children }) {
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={() => {
+        sound("tap");
+        close();
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (e.target === ref.current) {
+          sound("tap");
+          close();
+        }
       }}
     >
       <section className="modal">
@@ -111,6 +121,7 @@ export function CopyButton({ value, children, cls = "secondary" }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
+      sound("copy");
       set(true);
       setTimeout(() => set(false), 2000);
     } catch {
