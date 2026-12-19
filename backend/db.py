@@ -36,8 +36,11 @@ engine = make_engine(settings.database_url)
 @contextmanager
 def db(write: bool = False) -> Iterator[Session]:
     with Session(engine, expire_on_commit=False) as session:
-        if write and engine.dialect.name == "sqlite":
-            session.execute(text("BEGIN IMMEDIATE"))
+        if engine.dialect.name == "sqlite":
+            session.execute(text("BEGIN IMMEDIATE" if write else "BEGIN"))
+        elif not write:
+            # A live snapshot must never mix an old result with a reopened roster.
+            session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
         yield session
         session.commit()
 

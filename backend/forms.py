@@ -43,7 +43,12 @@ class Login(Form):
     pin: str | None = Field(None, pattern=r"^[0-9]{4}$")
 
 
-class Offer(Form):
+class Cycle(Form):
+    cycle: int = Field(default=0, ge=0, strict=True)
+
+
+class Offer(Cycle):
+    revision: int = Field(default=0, ge=0, strict=True)
     amount: int = Field(strict=True, gt=0, le=1000000000)
     key: UUID
     confirmed: StrictBool
@@ -51,5 +56,5 @@ class Offer(Form):
     expected_bid_id: int | None = Field(gt=0, strict=True)
 
 
-class Number(Form):
+class Number(Cycle):
     number: int = Field(strict=True, ge=1, le=99)

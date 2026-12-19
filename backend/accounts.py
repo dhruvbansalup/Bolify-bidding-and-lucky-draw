@@ -158,7 +158,7 @@ def join(token: str, data: Login, req: Request, res: Response):
         limit("ask:" + data.phone)
         entry = Entry(
             key=secrets.token_urlsafe(24),
-            token=token,
+            token=a.token,
             member=m.id,
             code=f"{secrets.randbelow(10000):04d}",
             until=time.time() + 300,
@@ -171,10 +171,13 @@ def join(token: str, data: Login, req: Request, res: Response):
 @router.post("/api/rooms/{token}/entry/{key}/{action}")
 def entry(token: str, key: str, action: str, req: Request, res: Response):
     with db(True) as s:
-        get_room(s, token, True)
+        a = get_room(s, token, True, host=action != "check")
+        if action != "check":
+            authorize(s, req, True)
+            check(a.status != "EXPIRED" and time.time() < a.expiry, "Link unavailable", 410)
         e = s.get(Entry, key, with_for_update=True)
         check(
-            e and e.token == token and e.until > time.time(),
+            e and e.token == a.token and e.until > time.time(),
             "Request expired. Ask again.",
             410,
         )
@@ -184,7 +187,6 @@ def entry(token: str, key: str, action: str, req: Request, res: Response):
                 e.status = "used"
                 return {"status": "approved"}
             return {"status": e.status}
-        authorize(s, req, True)
         check(
             e.status == "pending" and action in ("approved", "rejected"),
             "Request closed.",

@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from .db import db
 from .models import Bid, Checkout, Entry, Event, Member, Rules
-from .rooms import get_room, participant, summary
+from .rooms import expired, get_room, participant, summary
 from .security import authorize, same_site
 
 router = APIRouter()
@@ -15,8 +15,10 @@ online = {}
 
 def snapshot(token, req, host):
     with db() as s:
-        a = get_room(s, token)
+        a = get_room(s, token, host=host)
         user = authorize(s, req, True) if host else participant(s, req, a)
+        token = a.token
+        invitation = a.invite_token or token
         rules = s.get(Rules, token)
         hidden = bool(rules and rules.hidden)
         masked = hidden and not host and a.status == "ACTIVE"
@@ -37,7 +39,8 @@ def snapshot(token, req, host):
                 id=identity(i),
                 number=numbers[i],
                 name=None if masked else m.name,
-                online=bool(online.get((token, i))),
+                online=not expired(a) and bool(online.get((invitation, i))),
+                revision=a.participants[numbers[i] - 1].revision,
                 checked_out=i in checkouts,
                 checked_out_at=checkouts[i].at if i in checkouts else None,
                 checked_out_by=checkouts[i].actor if i in checkouts else None,
@@ -46,7 +49,7 @@ def snapshot(token, req, host):
                 item.update(phone=m.phone, login=m.login)
             pool.append(item)
         waiting = []
-        if host:
+        if host and not expired(a):
             waiting = [
                 dict(key=e.key, code=e.code, member=e.member)
                 for e in s.scalars(
@@ -77,7 +80,13 @@ def snapshot(token, req, host):
             if b.reversed_at is None:
                 previous = b.amount
         events = [
-            dict(kind=e.kind, at=e.at, detail=e.detail)
+            dict(
+                kind=e.kind,
+                at=e.at,
+                detail=e.detail
+                if host
+                else {k: v for k, v in e.detail.items() if k not in ("previous", "draw")},
+            )
             for e in s.scalars(
                 select(Event).where(Event.token == token).order_by(Event.id.desc())
             )
@@ -89,6 +98,9 @@ def snapshot(token, req, host):
         req.state.member_id = None if host else user.id
         return {
             **summary(a),
+            "token": token if host else invitation,
+            "invitation": invitation,
+            "expired": expired(a),
             "pool": pool,
             "remaining": len(pool) - len(checkouts),
             "bids": bids[::-1],

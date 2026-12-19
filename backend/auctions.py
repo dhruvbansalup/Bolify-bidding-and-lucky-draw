@@ -5,10 +5,10 @@ from fastapi import APIRouter, Request
 from sqlalchemy import select
 
 from .db import db
-from .forms import NewAuction, Number, Offer
+from .forms import Cycle, NewAuction, Number, Offer
 from .groups import valid_members
-from .models import Auction, Bid, Checkout, Group, Rules, leader
-from .rooms import get_room, participant, summary
+from .models import Auction, Bid, Checkout, Event, Group, Rules, leader
+from .rooms import check_cycle, check_member_revision, expired, get_room, participant, summary
 from .security import authorize, check
 
 router = APIRouter()
@@ -41,6 +41,7 @@ def create(data: NewAuction, req: Request):
             start=now,
             end=now + data.seconds,
             expiry=now + data.seconds + data.keep * 60,
+            visibility=data.keep * 60,
             status="ACTIVE",
         )
         a.invite(pool)
@@ -58,10 +59,13 @@ def create(data: NewAuction, req: Request):
 
 
 @router.post("/api/rooms/{token}/expire")
-def expire(token: str, req: Request):
+def expire(token: str, req: Request, data: Cycle | None = None):
     with db(True) as s:
         authorize(s, req, True)
-        a = get_room(s, token, True)
+        a = get_room(s, token, True, host=True)
+        check_cycle(a, data.cycle if data else 0)
+        check(not expired(a), "Link unavailable", 410)
+        s.add(Event(token=a.token, kind="expire", at=time.time(), detail={}))
         a.status = "EXPIRED"
         a.expiry = time.time()
     return {"ok": True}
@@ -72,6 +76,7 @@ def bid(token: str, data: Offer, req: Request):
     with db(True) as s:
         a = get_room(s, token, True)
         m = participant(s, req, a)
+        token = a.token
         check(data.confirmed, "Confirm your bid first.", 422)
         old = s.scalar(select(Bid).where(Bid.token == token, Bid.key == str(data.key)))
         if old:
@@ -81,7 +86,9 @@ def bid(token: str, data: Offer, req: Request):
                 409,
             )
             return dict(amount=old.amount)
-        check(not s.get(Checkout, (token, m.id)), "You have checked out of this auction.", 409)
+        check_cycle(a, data.cycle)
+        check_member_revision(a, m.id, data.revision)
+        check(not s.get(Checkout, (token, m.id)), "Bidding is paused for you.", 409)
         last = leader(s, token)
         floor = (last.amount if last else a.minimum) + a.step
         now = time.time()
@@ -114,6 +121,7 @@ def contribute(token: str, data: Number, req: Request):
     with db(True) as s:
         a = get_room(s, token, True)
         m = participant(s, req, a)
+        check_cycle(a, data.cycle)
         check(
             a.status == "LUCKY_DRAW" and time.time() < a.draw["cutoff"],
             "Number entry has closed.",

@@ -88,7 +88,7 @@ def advance(token):
         now = time.time()
         if not a or a.status == "EXPIRED":
             return
-        if now >= a.expiry:
+        if a.status == "ENDED" and now >= a.expiry:
             a.status = "EXPIRED"
             return
         if a.status == "ACTIVE" and now >= a.end:
@@ -101,7 +101,12 @@ def advance(token):
     random = beacon(draw)
     with db(True) as s:
         a = s.get(Auction, token, with_for_update=True)
-        if a.status != "LUCKY_DRAW" or a.result or time.time() >= a.expiry:
+        if (
+            not a
+            or a.status != "LUCKY_DRAW"
+            or a.result
+            or a.draw["commitment"] != draw["commitment"]
+        ):
             return
         source = random or draw["seed"]
         external = int(source[-6:], 16)

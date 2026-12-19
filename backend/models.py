@@ -37,6 +37,10 @@ class Member(Base):
 
 class Auction(Base):
     __tablename__ = "auctions"
+    __table_args__ = (Index("uq_auction_invite", "invite_token", unique=True),)
+    invite_token = Column(String)
+    visibility = Column(Integer)
+    cycle = Column(Integer, nullable=False, server_default="0")
     token = Column(String, primary_key=True)
     name = Column(String)
     value = Column(Integer)
@@ -74,6 +78,7 @@ class Participant(Base):
     token = Column(String, ForeignKey("auctions.token", ondelete="CASCADE"), primary_key=True)
     member_id = Column(Integer, ForeignKey("members.id"), primary_key=True)
     slot = Column(Integer, nullable=False)
+    revision = Column(Integer, nullable=False, server_default="0")
     __table_args__ = (
         UniqueConstraint("token", "slot", name="uq_auction_slot"),
         CheckConstraint("slot BETWEEN 1 AND 200", name="ck_slot_range"),
