@@ -74,7 +74,7 @@ def health():
     """Only report readiness. Never expose room, schema or connection details."""
     try:
         with db() as s:
-            s.execute(text("SELECT cycle, invite_token FROM auctions LIMIT 1"))
+            s.execute(text("SELECT via_host FROM bid_ledger LIMIT 1"))
     except SQLAlchemyError:
         return JSONResponse({"status": "unavailable"}, 503)
     return {"status": "ok"}

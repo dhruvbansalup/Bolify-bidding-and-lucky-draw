@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import select
 
 from .db import db
-from .forms import Cycle, NewAuction, Number, Offer
+from .forms import Cycle, HostOffer, NewAuction, Number, Offer
 from .groups import valid_members
 from .models import Auction, Bid, Checkout, Event, Group, Rules, leader
 from .rooms import check_cycle, check_member_revision, expired, get_room, participant, summary
@@ -76,44 +76,62 @@ def bid(token: str, data: Offer, req: Request):
     with db(True) as s:
         a = get_room(s, token, True)
         m = participant(s, req, a)
-        token = a.token
-        check(data.confirmed, "Confirm your bid first.", 422)
-        old = s.scalar(select(Bid).where(Bid.token == token, Bid.key == str(data.key)))
-        if old:
-            check(
-                old.member == m.id and old.amount == data.amount,
-                "Bid key already used.",
-                409,
-            )
-            return dict(amount=old.amount)
-        check_cycle(a, data.cycle)
-        check_member_revision(a, m.id, data.revision)
-        check(not s.get(Checkout, (token, m.id)), "Bidding is paused for you.", 409)
-        last = leader(s, token)
-        floor = (last.amount if last else a.minimum) + a.step
-        now = time.time()
-        check(a.status == "ACTIVE" and now < a.end, "Bidding has closed.", 409)
+        return accept_bid(s, a, m.id, data, via_host=False)
+
+
+@router.post("/api/rooms/{token}/host-bid")
+def host_bid(token: str, data: HostOffer, req: Request):
+    with db(True) as s:
+        authorize(s, req, True)
+        a = get_room(s, token, True, host=True)
+        check(data.member_id in a.pool, "Member not invited.", 403)
+        return accept_bid(s, a, data.member_id, data, via_host=True)
+
+
+def accept_bid(s, a: Auction, member_id: int, data: Offer, *, via_host: bool):
+    """Both authenticated routes hold the same auction lock throughout acceptance."""
+    token = a.token
+    check(data.confirmed, "Confirm your bid first.", 422)
+    old = s.scalar(select(Bid).where(Bid.token == token, Bid.key == str(data.key)))
+    if old:
         check(
-            data.expected_bid_id == (last.id if last else None)
-            and floor <= data.amount <= a.value,
-            "Bid changed. Check the latest amount.",
+            old.member == member_id and old.amount == data.amount and old.via_host == via_host,
+            "Bid key already used.",
             409,
         )
-        rules = s.get(Rules, token)
-        buffer = rules.buffer if rules else 0
-        a.end += buffer
-        a.expiry += buffer
-        s.add(
-            Bid(
-                token=token,
-                member=m.id,
-                amount=data.amount,
-                at=now,
-                key=str(data.key),
-                buffer=buffer,
-            )
+        return dict(amount=old.amount)
+    check_cycle(a, data.cycle)
+    check_member_revision(a, member_id, data.revision)
+    check(
+        not s.get(Checkout, (token, member_id)),
+        "Resume bidding for this member first." if via_host else "Bidding is paused for you.",
+        409,
+    )
+    last = leader(s, token)
+    floor = (last.amount if last else a.minimum) + a.step
+    now = time.time()
+    check(a.status == "ACTIVE" and now < a.end, "Bidding has closed.", 409)
+    check(
+        data.expected_bid_id == (last.id if last else None) and floor <= data.amount <= a.value,
+        "Bid changed. Check the latest amount.",
+        409,
+    )
+    rules = s.get(Rules, token)
+    buffer = rules.buffer if rules else 0
+    a.end += buffer
+    a.expiry += buffer
+    s.add(
+        Bid(
+            token=token,
+            member=member_id,
+            via_host=via_host,
+            amount=data.amount,
+            at=now,
+            key=str(data.key),
+            buffer=buffer,
         )
-        return dict(amount=data.amount)
+    )
+    return dict(amount=data.amount)
 
 
 @router.post("/api/rooms/{token}/number")

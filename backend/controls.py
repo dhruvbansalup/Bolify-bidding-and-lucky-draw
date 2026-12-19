@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import delete, select
 
 from .db import db
-from .draw import finish_early
+from .draw import finish_early, start_now
 from .groups import valid_members
 from .models import Bid, Checkout, Entry, Event, Rules
 from .rooms import check_cycle, check_member_revision, expired, get_room
@@ -45,6 +45,10 @@ class Settings(Change):
     kind: Literal["settings"]
     hidden: bool
     buffer: int = Field(ge=0, le=600)
+
+
+class StartDraw(Change):
+    kind: Literal["start_draw"]
 
 
 class Finish(Change):
@@ -100,7 +104,7 @@ def change_room(
     token: str,
     req: Request,
     data: Annotated[
-        Extend | Invite | Reverse | Settings | Finish | Resume | Reopen,
+        Extend | Invite | Reverse | Settings | Finish | Resume | Reopen | StartDraw,
         Body(discriminator="kind"),
     ],
 ):
@@ -115,10 +119,18 @@ def change_room(
             return {"ok": True}
         now = time.time()
         check_cycle(a, data.cycle)
-        if not isinstance(data, Reopen):
+        if not isinstance(data, (Reopen, StartDraw)):
             check(a.status == "ACTIVE" and now < a.end, "Bidding has closed.", 409)
         details = {}
-        if isinstance(data, Reopen):
+        if isinstance(data, StartDraw):
+            check(
+                a.status == "LUCKY_DRAW" and a.draw and not a.result and now < a.draw["cutoff"],
+                "Draw is not waiting to start.",
+                409,
+            )
+            start_now(a, now)
+            details = {"round": a.draw["round"], "spin_at": a.draw["spin_at"]}
+        elif isinstance(data, Reopen):
             details = reopen(s, a, data, now)
         elif isinstance(data, Resume):
             check(data.confirmed, "Confirm this action first.", 422)

@@ -1,4 +1,4 @@
-"""Fix the round and commit a backup before accepting any contributions."""
+"""Schedule a shared draw and seal the fallback before collecting contributions."""
 
 import hashlib
 import secrets
@@ -19,20 +19,40 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def prepare(now):
-    seed = secrets.token_hex(32)
-    cutoff = now + 15
-    # Quicknet round 1 is at genesis. Wait at least 3s AFTER the last input.
+DRAW_WAIT = 120
+REVEAL_SECONDS = 5
+
+
+def schedule(cutoff):
+    # Select a future public round at least three seconds after the final input.
     number = int((cutoff - GENESIS) // 3) + 3
     return dict(
         cutoff=cutoff,
+        spin_at=cutoff,
         round=number,
         release=GENESIS + 3 * (number - 1),
+        path=f"/{CHAIN}/public/{number}",
+    )
+
+
+def prepare(now):
+    seed = secrets.token_hex(32)
+    return dict(
+        **schedule(now + DRAW_WAIT),
+        opened_at=now,
         seed=seed,
         commitment=digest(seed.encode()),
         inputs={},
-        path=f"/{CHAIN}/public/{number}",
     )
+
+
+def start_now(a, now):
+    """Lock submissions now and allow a short lead for live clients to sync."""
+    original = a.draw
+    timing = schedule(now)
+    timing["spin_at"] = min(original["cutoff"], now + 0.85)
+    a.draw = {**original, **timing, "manual": True}
+    a.expiry = now + 90 + (a.visibility or 1800)
 
 
 def beacon(draw):
@@ -79,7 +99,7 @@ def finish_bidding(s, a, now):
     else:
         a.status = "LUCKY_DRAW"
         a.draw = prepare(now)
-        a.expiry = max(a.expiry, now + 90)
+        a.expiry = a.draw["cutoff"] + 90 + (a.visibility or 1800)
 
 
 def advance(token):
@@ -94,7 +114,7 @@ def advance(token):
         if a.status == "ACTIVE" and now >= a.end:
             finish_bidding(s, a, now)
             return
-        if a.status != "LUCKY_DRAW" or now < a.draw["release"] + 0.5:
+        if a.status != "LUCKY_DRAW" or now < max(a.draw["cutoff"], a.draw["release"] + 0.5):
             return
         draw = a.draw
     # No database locks during network requests.
@@ -106,6 +126,7 @@ def advance(token):
             or a.status != "LUCKY_DRAW"
             or a.result
             or a.draw["commitment"] != draw["commitment"]
+            or a.draw["round"] != draw["round"]
         ):
             return
         source = random or draw["seed"]
@@ -120,7 +141,10 @@ def advance(token):
             slot=index + 1,
             inputs=draw["inputs"],
         )
-        settle(a, a.pool[index], a.minimum, time.time(), receipt)
+        finished = time.time()
+        a.draw = {**draw, "reveal_at": finished + REVEAL_SECONDS}
+        a.expiry = a.draw["reveal_at"] + (a.visibility or 1800)
+        settle(a, a.pool[index], a.minimum, finished, receipt)
 
 
 def tick():

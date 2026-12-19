@@ -48,12 +48,17 @@ class Cycle(Form):
 
 
 class Offer(Cycle):
+    model_config = ConfigDict(extra="forbid")
     revision: int = Field(default=0, ge=0, strict=True)
     amount: int = Field(strict=True, gt=0, le=1000000000)
     key: UUID
     confirmed: StrictBool
     # None means the user reviewed the opening bid, before any offer was made.
     expected_bid_id: int | None = Field(gt=0, strict=True)
+
+
+class HostOffer(Offer):
+    member_id: int = Field(gt=0, strict=True)
 
 
 class Number(Cycle):

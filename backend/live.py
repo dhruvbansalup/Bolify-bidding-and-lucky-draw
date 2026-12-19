@@ -69,6 +69,7 @@ def snapshot(token, req, host):
                     id=b.id,
                     position=n,
                     member=identity(b.member),
+                    via_host=b.via_host,
                     amount=b.amount,
                     at=b.at,
                     buffer=b.buffer,
@@ -115,6 +116,12 @@ def snapshot(token, req, host):
             "events": events,
             "group": rules.group_name if host and rules else None,
         }
+
+
+@router.get("/api/clock")
+async def clock():
+    """Clients estimate server time from the midpoint of a short round trip."""
+    return {"now": time.time()}
 
 
 @router.get("/api/rooms/{token}")

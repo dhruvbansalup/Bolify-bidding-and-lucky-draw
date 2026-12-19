@@ -110,6 +110,7 @@ class Bid(Base):
     amount = Column(Integer)
     at = Column(Float)
     key = Column(String)
+    via_host = Column(Boolean, nullable=False, server_default="0")
     reversed_at = Column(Float, nullable=True)
     reason = Column(String, nullable=True)
     buffer = Column(Integer, default=0, nullable=False)
