@@ -8,7 +8,7 @@ import {
   Clock3,
   ChevronLeft,
 } from "lucide-react";
-import art from "../../src-gavel.jpg";
+import art from "../assets/gavel.jpg";
 import { api, pathFor } from "../api";
 import { Brand, Phone, ErrorText, useTask } from "../shared";
 import { LanguageButton, useText } from "../i18n";

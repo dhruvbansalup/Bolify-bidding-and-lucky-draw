@@ -1,0 +1,56 @@
+name: bolify
+x-service: &service
+  image: ${BOLIFY_IMAGE:-bolify:local}
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  environment:
+    DATABASE_URL: postgresql+psycopg://bolify:${POSTGRES_PASSWORD:?Set a hex database password}@db:5432/bolify
+    BOLIFY_SECRET: ${BOLIFY_SECRET:?Set a random signing key}
+    BOLIFY_ENV: production
+    SECURE_COOKIE: "1"
+    AUTO_MIGRATE: "0"
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bolify
+      POSTGRES_USER: bolify
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a hex database password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bolify -d bolify"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
+
+  migrate:
+    <<: *service
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *service
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${BOLIFY_PORT:-8010}:8010"
+
+volumes:
+  postgres_data:

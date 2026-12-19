@@ -9,7 +9,7 @@ import {
   LogOut,
   ArrowRightLeft,
 } from "lucide-react";
-import art from "../src-gavel.jpg";
+import art from "./assets/gavel.jpg";
 import { api } from "./api";
 import {
   money,

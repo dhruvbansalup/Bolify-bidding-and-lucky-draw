@@ -4,6 +4,7 @@ import time
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import delete, select
 
+from .config import settings
 from .db import db
 from .forms import Credentials, Login, Person
 from .groups import group_json
@@ -28,7 +29,7 @@ def home(req: Request):
     with db() as s:
         user = authorize(s, req, True, False)
         if not user:
-            return dict(setup=s.get(Host, 1) is None)
+            return dict(setup=settings.environment != "production" and s.get(Host, 1) is None)
         members = [
             dict(id=m.id, name=m.name, phone=m.phone, login=m.login)
             for m in s.scalars(select(Member).order_by(Member.name))
@@ -59,6 +60,9 @@ def host_login(data: Credentials, req: Request, res: Response):
     with db(True) as s:
         h = s.get(Host, 1, with_for_update=True)
         if data.setup:
+            check(
+                settings.environment != "production", "Host setup is restricted to the server."
+            )
             check(not h, "The host is already set up. Sign in instead.", 409)
             check(data.name.strip(), "Enter a host name.", 400)
             h = Host(
