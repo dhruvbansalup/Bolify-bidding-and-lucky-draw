@@ -1,5 +1,6 @@
 import asyncio
 import time
+from contextlib import suppress
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
@@ -153,7 +154,9 @@ async def live(ws: WebSocket, token: str, host: bool = False):
             except asyncio.TimeoutError:
                 pass
     except HTTPException as exc:
-        await ws.close(4410 if exc.status_code == 410 else 4403)
+        # The browser may disconnect while the database checks link expiry.
+        with suppress(WebSocketDisconnect, OSError):
+            await ws.close(4410 if exc.status_code == 410 else 4403)
     except WebSocketDisconnect, RuntimeError:
         pass
     finally:
@@ -181,6 +184,7 @@ async def session_guard(ws: WebSocket):
             except asyncio.TimeoutError:
                 await asyncio.to_thread(validate)
     except HTTPException:
-        await ws.close(4403)
+        with suppress(WebSocketDisconnect, OSError):
+            await ws.close(4403)
     except WebSocketDisconnect, RuntimeError:
         pass
