@@ -1,5 +1,6 @@
 """Start one throwaway server for browser tests. No user database or port is reused."""
 
+import asyncio
 import os
 import secrets
 import socket
@@ -13,7 +14,7 @@ from pathlib import Path
 import uvicorn
 
 ROOT = Path(__file__).resolve().parents[2]
-SUITE = ["browser", "workflows", "checkout", "draw", "host"]
+SUITE = ["browser", "workflows", "checkout", "draw", "sounds", "host"]
 
 
 def main():
@@ -34,7 +35,18 @@ def main():
         server = uvicorn.Server(
             uvicorn.Config("app:app", log_level="warning", access_log=False)
         )
-        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+
+        def serve():
+            # This thread handles sockets only. A selector avoids Windows Proactor
+            # shutdown errors when Chrome drops an open WebSocket during navigation.
+            if sys.platform == "win32":
+                asyncio.run(
+                    server.serve(sockets=[sock]), loop_factory=asyncio.SelectorEventLoop
+                )
+            else:
+                server.run(sockets=[sock])
+
+        thread = threading.Thread(target=serve, daemon=True)
         thread.start()
         try:
             deadline = time.monotonic() + 25
@@ -42,7 +54,13 @@ def main():
                 if not thread.is_alive() or time.monotonic() > deadline:
                     raise RuntimeError("Test API failed to start")
                 time.sleep(0.05)
-            for name in ["host"] if sys.argv[1:] == ["--host-only"] else SUITE:
+            if sys.argv[1:] == ["--host-only"]:
+                suite = ["host"]
+            elif sys.argv[1:] == ["--sounds-only"]:
+                suite = ["sounds"]
+            else:
+                suite = SUITE
+            for name in suite:
                 print(f"Running {name}", flush=True)
                 subprocess.run(["node", f"tests/browser/{name}.mjs"], check=True, timeout=125)
         finally:

@@ -23,6 +23,12 @@ React renders the Vite bundle served by FastAPI. The HTML contains no room infor
 | src/Draw.jsx | Draw participation and receipt verification |
 | src/api.js and i18n.jsx | Session-aware requests, language choice and translated errors |
 
+## Audio feedback
+
+The browser creates one Web Audio context on user interaction. The score in `src/audio/score.js` uses short synthesized notes with gain envelopes. Volume, mute and category settings are kept under `bolify.sounds.v1` in local browser storage. Blocked storage falls back to in-memory settings. No audio file requests, microphone permissions or server changes are required.
+
+`auction.js` compares consecutive authorized room snapshots and the server-adjusted clock. A result takes precedence over the last stop. Only the winner gets the fanfare. The draw waits for the five-second reveal before the result cue. The first snapshot, a changed session and reconnection establish a quiet baseline. Hidden tabs disconnect pending sounds. The host hears a change in attendance only after the count settles for 1.25 seconds. Sound settings and playback never determine participation, timing, approval or settlement.
+
 ## Data and invariants
 
 Group membership lives in group_members. Each auction copies its invitation order into auction_members, assigning a stable slot per member. A stop record references a room and member pair. Its primary key prevents duplicates. Each record stores the actor role and timestamp. Stopping leaves the roster intact. A live snapshot counts everyone still eligible to bid, regardless of connection state.

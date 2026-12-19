@@ -2,6 +2,18 @@
 
 Choose **हिन्दी** or **English** at the top of any main screen. The choice is saved in this browser. Member names, group names, auction titles and typed reasons stay as entered.
 
+## Sound controls
+
+Choose the **speaker icon** beside the language button. **Test sound** previews the accepted-bid chime. Set the volume, mute everything or choose which effects you want. The default is 55% volume. Changes take effect immediately and are shared with other Bolify tabs in this browser. Each device can have different settings.
+
+| Setting | What you hear |
+| --- | --- |
+| Buttons and confirmations | Soft taps, bid review, completed saves, copying and validation errors |
+| Live auction alerts | A gavel on opening, different tones for an accepted bid and being outbid, host actions, draw start and settlement. The host also hears waiting requests and changes in attendance. The winner hears a short melody. |
+| Countdown and draw | One tick at 10 seconds, then a tick for each of the final five seconds. Short notes accompany the winning slot animation. |
+
+Keep the auction tab visible. Tap a control after loading or refreshing the page to activate audio. Opening history and reconnecting stay quiet. If you hear nothing, check **Mute**, your device volume and the browser's site sound settings. All actions and results are also shown on screen.
+
 ## Prepare a group
 
 Add each person once using their name and ten-digit Indian mobile number. Share the generated four-digit PIN individually. A reset invalidates their old PIN, open requests and previous login. Store the host password securely. This build has no email or SMS recovery.

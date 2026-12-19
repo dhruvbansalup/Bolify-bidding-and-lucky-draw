@@ -26,7 +26,7 @@ The fixture creates a random schema, verifies the search path and drops that sch
 
 ## Browser checks
 
-`npm run test:browser` builds the app, starts an isolated API on a free loopback port, runs five workflows in sequence and shuts it down. It creates a temporary SQLite database and saves local screenshots under `.checks/`. Install Chrome and set `CHROME_PATH` if it is outside the standard Windows or Linux path.
+`npm run test:browser` builds the app, starts an isolated API on a free loopback port, runs six workflows in sequence and shuts it down. It creates a temporary SQLite database and saves local screenshots under `.checks/`. Install Chrome and set `CHROME_PATH` if it is outside the standard Windows or Linux path.
 
 | Workflow | Checks |
 | --- | --- |
@@ -34,9 +34,16 @@ The fixture creates a random schema, verifies the search path and drops that sch
 | workflows | Saved groups, masking, Hindi, extensions, corrections and name reveal |
 | checkout | Cancel, changed lead, watch-only reload, host confirmation and draw eligibility |
 | draw | Optional input, receipt and payout |
+| sounds | Real audio output, mute across tabs, saved preferences, host attendance, mobile sign-in, reconnect, bid and winner cues, unavailable audio fallback |
 | host | Restore members, filter attendance and participation, reopen on both sides of expiry, review history, delete and change password |
 
 Run `python tests/browser/run.py --host-only` after building to repeat the last scenario by itself. The browser runner creates a new database even when TEST_DATABASE_URL is set.
+
+## Sound checks
+
+`npm run test:sounds` runs Node tests for live event selection, duplicate suppression, timer thresholds, draw reveal and instrument envelopes. `npm test` runs them after the Python suite.
+
+After building, run `python tests/browser/run.py --sounds-only` to exercise audio in Chrome. The test connects an analyser to the real output and measures samples in memory. It never records from a microphone. For device checks, try the speaker on a phone, switch to Hindi, lower the volume, mute halfway through a melody, then return to an auction from a hidden tab. Verify that unrelated notifications and past results stay silent.
 
 ## Concurrent actions
 
