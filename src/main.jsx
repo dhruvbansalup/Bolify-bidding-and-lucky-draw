@@ -8,6 +8,7 @@ import Host from "./Host";
 import Room from "./Room";
 import "./style.css";
 import "./workspace.css";
+import "./auction/history.css";
 
 const invited = location.pathname.split("/b/")[1];
 const routeNow = () => location.hash.slice(1) || "Auctions";
@@ -108,7 +109,9 @@ function App() {
     <Host
       home={home}
       refresh={refresh}
-      tab={["Members", "Groups"].includes(route) ? route : "Auctions"}
+      tab={
+        ["Members", "Groups", "History"].includes(route) ? route : "Auctions"
+      }
       go={go}
       open={(token) => go("room/" + token)}
     />

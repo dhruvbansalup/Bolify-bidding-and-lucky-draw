@@ -40,6 +40,8 @@ export function HostLogin({ setup, refresh }) {
     const fields = Object.fromEntries(new FormData(e.currentTarget));
     run(async () => {
       await api("/api/host", { ...fields, setup });
+      if (location.hash === "#password-changed")
+        history.replaceState({}, "", "/");
       await refresh();
     });
   }

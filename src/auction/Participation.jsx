@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import {
   ArrowUpRight,
   CheckCheck,
-  DoorOpen,
+  CirclePause,
+  CirclePlay,
   Eye,
   Gavel,
   Users,
@@ -12,7 +13,7 @@ import { useText } from "../i18n";
 import { ErrorText, Modal, money, useTask } from "../shared";
 import "./participation.css";
 
-function CheckoutButton({ room, member, host = false, disabled, refresh }) {
+function StopButton({ room, member, host = false, disabled, refresh }) {
   const t = useText();
   const [open, setOpen] = useState(false);
   const { busy, error, run, err } = useTask();
@@ -20,7 +21,9 @@ function CheckoutButton({ room, member, host = false, disabled, refresh }) {
   const highest = room.bids.find((b) => !b.reversed_at);
   function submit() {
     run(async () => {
-      await api(pathFor(room.token) + "/checkout", {
+      await api(pathFor(room.token) + "/stop", {
+        cycle: room.cycle,
+        revision: member.revision,
         confirmed: true,
         ...(host ? { member_id: member.id } : {}),
       });
@@ -35,8 +38,8 @@ function CheckoutButton({ room, member, host = false, disabled, refresh }) {
         className="checkoutAction"
         aria-label={
           host
-            ? t("Check out " + member.name, member.name + " की बोली रोकें")
-            : t("Check out", "बोली रोकें")
+            ? t("Stop bidding for " + member.name, member.name + " की बोली रोकें")
+            : t("Stop bidding", "बोली रोकें")
         }
         disabled={disabled || busy}
         onClick={() => {
@@ -44,15 +47,15 @@ function CheckoutButton({ room, member, host = false, disabled, refresh }) {
           setOpen(true);
         }}
       >
-        <DoorOpen />
-        {t("Check out", "बोली रोकें")}
+        <CirclePause />
+        {t("Stop bidding", "बोली रोकें")}
       </button>
       {open && (
         <Modal
           title={
             host
-              ? t("Check out a member?", "सदस्य की बोली रोकें?")
-              : t("Check out of bidding?", "बोली लगाना बंद करें?")
+              ? t("Stop bidding for this member?", "सदस्य की बोली रोकें?")
+              : t("Stop bidding?", "बोली लगाना बंद करें?")
           }
           close={() => {
             if (!busy) setOpen(false);
@@ -71,12 +74,12 @@ function CheckoutButton({ room, member, host = false, disabled, refresh }) {
             <p>
               {host
                 ? t(
-                    "This member can keep watching but cannot bid again in this auction.",
-                    "यह सदस्य नीलामी देख सकेगा लेकिन इस नीलामी में फिर से बोली नहीं लगा सकेगा।",
+                    "This member can keep watching. You can let them bid again at any time while bidding is open.",
+                    "सदस्य नीलामी देख सकता है। बोली खुली रहने तक आप उसे फिर से बोली लगाने की अनुमति दे सकते हैं।",
                   )
                 : t(
-                    "You can keep watching, but you won’t be able to bid again in this auction.",
-                    "आप नीलामी देख सकेंगे लेकिन इस नीलामी में फिर से बोली नहीं लगा सकेंगे।",
+                    "You can keep watching. Ask the host if you want to bid again.",
+                    "आप नीलामी देख सकते हैं। फिर से बोली लगाने के लिए संचालक से कहें।",
                   )}
             </p>
             <div className="confirmationFacts">
@@ -96,11 +99,11 @@ function CheckoutButton({ room, member, host = false, disabled, refresh }) {
                 <strong role="status">
                   {highest
                     ? t(
-                        "This is the last checkout. The current highest valid bid will win immediately.",
+                        "No other bidders remain. The current highest valid bid will win immediately.",
                         "यह अंतिम सदस्य है। अभी सबसे ऊँची मान्य बोली जीत जाएगी।",
                       )
                     : t(
-                        "This is the last checkout. The lucky draw will start immediately.",
+                        "No other bidders remain. The lucky draw will start immediately.",
                         "यह अंतिम सदस्य है। लकी ड्रॉ अभी शुरू हो जाएगा।",
                       )}
                 </strong>
@@ -122,7 +125,7 @@ function CheckoutButton({ room, member, host = false, disabled, refresh }) {
                 disabled={disabled || busy}
                 onClick={submit}
               >
-                {t("Confirm checkout", "बोली रोकने की पुष्टि करें")}
+                {t("Confirm stop", "बोली रोकने की पुष्टि करें")}
               </button>
             </div>
           </div>
@@ -165,6 +168,8 @@ export function BidPanel({ room, disabled, refresh }) {
         amount,
         expected_bid_id,
         key: crypto.randomUUID(),
+        cycle: room.cycle,
+        revision: mine.revision,
         confirmed: true,
       };
     run(async () => {
@@ -182,13 +187,13 @@ export function BidPanel({ room, disabled, refresh }) {
         <div>
           <h2>
             {mine.checked_out_by === "host"
-              ? t("The host checked you out", "संचालक ने आपकी बोली रोक दी है")
-              : t("You’ve checked out", "आपने बोली लगाना बंद कर दिया है")}
+              ? t("The host stopped your bidding", "संचालक ने आपकी बोली रोक दी है")
+              : t("You’ve stopped bidding", "आपने बोली लगाना बंद कर दिया है")}
           </h2>
           <p>
             {t(
-              "You can follow the auction here. Your accepted bids still count.",
-              "आप यहाँ नीलामी देख सकते हैं। आपकी मान्य बोलियाँ बनी रहेंगी।",
+              "Your bids still count. Ask the host to resume bidding.",
+              "आपकी बोलियाँ मान्य हैं। दोबारा बोली लगाने के लिए संचालक से कहें।",
             )}
           </p>
         </div>
@@ -198,7 +203,7 @@ export function BidPanel({ room, disabled, refresh }) {
     <section className="panel inside bidbox">
       <div className="between bidHeading">
         <h2>{t("Place a bid", "बोली लगाएँ")}</h2>
-        <CheckoutButton
+        <StopButton
           room={room}
           member={mine}
           disabled={blocked}
@@ -324,9 +329,102 @@ export function BidPanel({ room, disabled, refresh }) {
   );
 }
 
+function ResumeButton({ room, member, refresh, disabled }) {
+  const [open, setOpen] = useState(false);
+  const t = useText();
+  const { busy, error, run, err } = useTask();
+  function submit() {
+    run(async () => {
+      await api(pathFor(room.token) + "/control", {
+        kind: "resume",
+        key: crypto.randomUUID(),
+        cycle: room.cycle,
+        revision: member.revision,
+        member_id: member.id,
+        confirmed: true,
+      });
+      setOpen(false);
+      refresh();
+    });
+  }
+  return (
+    <>
+      <button
+        className="checkoutAction resume"
+        disabled={disabled || busy}
+        aria-label={
+          t("Resume bidding for ", "फिर से बोली की अनुमति दें · ") + member.name
+        }
+        onClick={() => {
+          err("");
+          setOpen(true);
+        }}
+      >
+        <CirclePlay />
+        {t("Resume", "बहाल करें")}
+      </button>
+      {open && (
+        <Modal
+          title={t("Resume bidding?", "फिर से बोली लगाने दें?")}
+          close={() => !busy && setOpen(false)}
+        >
+          <div className="stack">
+            <div className="checkoutPerson">
+              <span className="number">#{member.number}</span>
+              <div>
+                <b>{member.name}</b>
+                <small>+91 {member.phone}</small>
+              </div>
+            </div>
+            <p>
+              {t(
+                "This member will be able to bid again immediately. Previous bids and the timer stay unchanged.",
+                "सदस्य तुरंत फिर से बोली लगा सकेगा। पिछली बोलियाँ और समय नहीं बदलेंगे।",
+              )}
+            </p>
+            <ErrorText text={error} />
+            <div className="dialogActions">
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => setOpen(false)}
+              >
+                {t("Cancel", "रद्द करें")}
+              </button>
+              <button
+                className="primary"
+                disabled={busy || disabled}
+                onClick={submit}
+              >
+                {t("Resume bidding", "बोली बहाल करें")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function Roster({ room, host, enabled, refresh }) {
   const t = useText();
   const active = room.status === "ACTIVE";
+  const [filter, setFilter] = useState("all");
+  const counts = new Map();
+  for (const bid of room.bids) {
+    const entry = counts.get(bid.member) || { all: 0, valid: 0 };
+    entry.all++;
+    if (!bid.reversed_at) entry.valid++;
+    counts.set(bid.member, entry);
+  }
+  const members = room.pool.filter(
+    (m) =>
+      filter === "all" ||
+      (filter === "online" && m.online) ||
+      (filter === "offline" && !m.online) ||
+      (filter === "bid" && counts.has(m.id)) ||
+      (filter === "none" && !counts.has(m.id)),
+  );
   return (
     <section className="panel roster">
       <div className="between sectionhead">
@@ -347,7 +445,39 @@ export function Roster({ room, host, enabled, refresh }) {
           </b>
         </div>
       )}
-      {room.pool.map((m) => (
+      {host && (
+        <div className="rosterFilter">
+          <select
+            aria-label={t("Filter members", "सदस्य छाँटें")}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">
+              {t("All members", "सभी सदस्य")} ({room.pool.length})
+            </option>
+            <option value="bid">
+              {t("Placed a bid", "बोली लगाई")} ({counts.size})
+            </option>
+            <option value="none">
+              {t("No bids", "बोली नहीं लगाई")} ({room.pool.length - counts.size})
+            </option>
+            <option value="online">
+              {t("Online", "ऑनलाइन")} (
+              {room.pool.filter((m) => m.online).length})
+            </option>
+            <option value="offline">
+              {t("Offline", "ऑफ़लाइन")} (
+              {room.pool.filter((m) => !m.online).length})
+            </option>
+          </select>
+        </div>
+      )}
+      {!members.length && (
+        <p className="empty">
+          {t("No matching members.", "कोई सदस्य नहीं मिला।")}
+        </p>
+      )}
+      {members.map((m) => (
         <div className="listrow" key={m.number}>
           <div className="memberSlot">
             <span className="number">#{m.number}</span>
@@ -363,16 +493,45 @@ export function Roster({ room, host, enabled, refresh }) {
               {m.name}
               {m.id === room.me ? t(" (you)", " (आप)") : ""}
             </b>
-            {host && <small>+91 {m.phone}</small>}
+            {host && (
+              <>
+                <small className={m.online ? "presence online" : "presence"}>
+                  {m.online ? t("Online", "ऑनलाइन") : t("Offline", "ऑफ़लाइन")} ·{" "}
+                  {counts.has(m.id)
+                    ? counts.get(m.id).all +
+                      (counts.get(m.id).all === 1
+                        ? t(" bid", " बोली")
+                        : t(" bids", " बोलियाँ"))
+                    : t("No bids", "कोई बोली नहीं")}
+                </small>
+                {counts.has(m.id) &&
+                  counts.get(m.id).valid < counts.get(m.id).all && (
+                    <small>
+                      {counts.get(m.id).all - counts.get(m.id).valid}{" "}
+                      {t("reversed", "रद्द")}
+                    </small>
+                  )}
+                <small>+91 {m.phone}</small>
+              </>
+            )}
             {m.checked_out && (
               <small className="outLabel">
                 <CheckCheck />
-                {t("Checked out", "बोली रोकी")}
+                {t("Stopped bidding", "बोली रोकी")}
               </small>
             )}
           </div>
+          {host && active && m.checked_out && (
+            <ResumeButton
+              key={m.revision}
+              room={room}
+              member={m}
+              refresh={refresh}
+              disabled={!enabled}
+            />
+          )}
           {host && active && !m.checked_out && (
-            <CheckoutButton
+            <StopButton
               room={room}
               member={m}
               host

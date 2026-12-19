@@ -92,12 +92,12 @@ try {
   await a.locator(".bidbox .primary").click();
   await click(a, "Confirm ₹6,500");
   await h.getByText("₹6,500", { exact: true }).first().waitFor();
-  await click(a, "Check out");
+  await click(a, "Stop bidding");
   await shot(a, "review-checkout");
   await click(a, "Cancel");
   assert.equal((await state()).remaining, 2);
-  await click(a, "Check out");
-  await click(a, "Confirm checkout");
+  await click(a, "Stop bidding");
+  await click(a, "Confirm stop");
   await a.locator(".watching").waitFor();
   await a.reload();
   await a.locator(".watching").waitFor();
@@ -110,13 +110,13 @@ try {
   await click(b, "Confirm ₹7,000");
   await h.getByText("₹7,000", { exact: true }).first().waitFor();
   await shot(h, "checkout-roster");
-  await click(h, "Check out Dev Shah");
+  await click(h, "Stop bidding for Dev Shah");
   await modal(h).getByText("Dev Shah").waitFor();
   await shot(h, "host-checkout");
   await click(h, "Cancel");
   assert.equal((await state()).status, "ACTIVE");
-  await click(h, "Check out Dev Shah");
-  await click(h, "Confirm checkout");
+  await click(h, "Stop bidding for Dev Shah");
+  await click(h, "Confirm stop");
   await Promise.all(
     [h, a, b].map((page) => page.getByText("Final settlement").waitFor()),
   );
@@ -134,11 +134,11 @@ try {
   await click(a, "बोली रोकें");
   await click(a, "बोली रोकने की पुष्टि करें");
   await a.locator(".watching").waitFor();
-  await click(b, "Check out");
+  await click(b, "Stop bidding");
   await modal(b)
     .getByText(/lucky draw will start immediately/)
     .waitFor();
-  await click(b, "Confirm checkout");
+  await click(b, "Confirm stop");
   await Promise.all([a, b].map((p) => p.locator(".pool").waitFor()));
   const draw = await next.state();
   assert.equal(draw.status, "LUCKY_DRAW");

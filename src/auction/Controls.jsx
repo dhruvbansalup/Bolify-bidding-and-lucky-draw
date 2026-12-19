@@ -31,6 +31,8 @@ export function ActionModal({ room, home, refresh, action, close }) {
   const pending = useRef({});
   const { kind, bid } = action;
   const title = {
+    reopen: t("Reopen auction", "नीलामी फिर खोलें"),
+    delete: t("Delete permanently", "हमेशा के लिए हटाएँ"),
     extend: t("Add time", "समय बढ़ाएँ"),
     settings: t("Auction settings", "नीलामी की सेटिंग"),
     invite: t("Add members", "सदस्य जोड़ें"),
@@ -41,9 +43,11 @@ export function ActionModal({ room, home, refresh, action, close }) {
   function submit(e) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.target));
-    const data = { kind };
+    const data = { kind, cycle: room.cycle };
     if (kind === "invite") data.members = pool;
-    if (kind === "extend") data.seconds = Number(values.seconds);
+    if (kind === "extend" || kind === "reopen")
+      data.seconds = Number(values.seconds);
+    if (kind === "reopen") data.confirmed = true;
     if (kind === "settings") {
       data.buffer = Number(values.buffer);
       data.hidden = !!values.hidden;
@@ -56,7 +60,14 @@ export function ActionModal({ room, home, refresh, action, close }) {
     if (pending.current.req !== req)
       pending.current = { req, key: crypto.randomUUID() };
     run(async () => {
-      if (kind === "expire") await api(pathFor(room.token) + "/expire", {});
+      if (kind === "expire")
+        await api(pathFor(room.token) + "/expire", { cycle: room.cycle });
+      else if (kind === "delete")
+        await api(pathFor(room.token) + "/delete", {
+          confirmed: true,
+          cycle: room.cycle,
+          password: values.password,
+        });
       else
         await api(pathFor(room.token) + "/control", {
           ...data,
@@ -88,14 +99,78 @@ export function ActionModal({ room, home, refresh, action, close }) {
               />
             </>
           )}
-          {kind === "extend" && (
+          {kind === "delete" && (
+            <>
+              <p>
+                <b>{room.name}</b>
+              </p>
+              <p>
+                {t(
+                  "This removes the auction, all bids, results and activity from the database. Members and saved groups stay. This cannot be undone.",
+                  "नीलामी, सभी बोलियाँ, नतीजे और गतिविधियाँ हमेशा के लिए हट जाएँगे। सदस्य और समूह बने रहेंगे। इसे वापस नहीं किया जा सकता।",
+                )}
+              </p>
+              <label>
+                {t("Current password", "मौजूदा पासवर्ड")}
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  maxLength={128}
+                  autoComplete="current-password"
+                />
+              </label>
+            </>
+          )}
+          {kind === "reopen" && (
             <>
               <p>
                 {t(
-                  "The countdown and link expiry will both move forward.",
-                  "नीलामी और लिंक दोनों की अवधि बढ़ेगी।",
+                  "Everyone can bid again, including members who stopped. All valid bids stay in place.",
+                  "सभी सदस्य फिर से बोली लगा सकेंगे। पहले की सभी मान्य बोलियाँ बनी रहेंगी।",
                 )}
               </p>
+              <div className="confirmationFacts">
+                {room.result && (
+                  <span>
+                    {t(
+                      "The previous result will move to Activity. A new result will be calculated when bidding ends.",
+                      "पिछला नतीजा गतिविधि में रहेगा। बोली बंद होने पर नया नतीजा तय होगा।",
+                    )}
+                  </span>
+                )}
+                {room.status === "LUCKY_DRAW" && (
+                  <span>
+                    {t(
+                      "The current draw will be cancelled.",
+                      "मौजूदा लकी ड्रॉ रद्द होगा।",
+                    )}
+                  </span>
+                )}
+                <b>
+                  {room.expired
+                    ? t(
+                        "A new invitation link will be issued.",
+                        "नया निमंत्रण लिंक मिलेगा।",
+                      )
+                    : t(
+                        "Members can use the same link.",
+                        "सदस्य इसी लिंक का उपयोग कर सकेंगे।",
+                      )}
+                </b>
+              </div>
+            </>
+          )}
+          {["extend", "reopen"].includes(kind) && (
+            <>
+              {kind === "extend" && (
+                <p>
+                  {t(
+                    "The countdown and link expiry will both move forward.",
+                    "नीलामी और लिंक दोनों की अवधि बढ़ेगी।",
+                  )}
+                </p>
+              )}
               <label>
                 {t("Seconds to add", "कितने सेकंड बढ़ाएँ")}
                 <input
@@ -103,7 +178,7 @@ export function ActionModal({ room, home, refresh, action, close }) {
                   name="seconds"
                   inputMode="numeric"
                   required
-                  min="1"
+                  min={kind === "reopen" ? 10 : 1}
                   max="86400"
                   defaultValue="60"
                 />
@@ -140,8 +215,8 @@ export function ActionModal({ room, home, refresh, action, close }) {
             <p>
               {room.bids.some((b) => !b.reversed_at)
                 ? t(
-                    "Stop bidding and settle at the current highest valid bid? This is final.",
-                    "बोली रोककर सबसे ऊँची मान्य बोली पर नतीजा तय करें? यह अंतिम होगा।",
+                    "Stop bidding and settle at the current highest valid bid?",
+                    "बोली रोककर सबसे ऊँची मान्य बोली पर नतीजा तय करें?",
                   )
                 : t(
                     "No valid bids remain. End bidding and start the lucky draw now?",
@@ -187,8 +262,8 @@ export function ActionModal({ room, home, refresh, action, close }) {
           {kind === "expire" && (
             <p>
               {t(
-                "This immediately removes access to the auction and its results for everyone. This cannot be undone.",
-                "सभी के लिए नीलामी और उसके नतीजे तुरंत बंद हो जाएँगे। इसे वापस नहीं किया जा सकता।",
+                "This closes the member link immediately. You can still see the auction in History and reopen it with a fresh link.",
+                "सदस्यों का लिंक तुरंत बंद हो जाएगा। आप इतिहास में नीलामी देख सकेंगे और नए लिंक से फिर खोल सकेंगे।",
               )}
             </p>
           )}
@@ -196,11 +271,19 @@ export function ActionModal({ room, home, refresh, action, close }) {
           <button
             className={
               "primary " +
-              (["finish", "reverse", "expire"].includes(kind) ? "red" : "")
+              (["finish", "reverse", "expire", "delete"].includes(kind)
+                ? "red"
+                : "")
             }
             disabled={busy || (kind === "invite" && !pool.length)}
           >
-            {kind === "settings" ? t("Save changes", "बदलाव सहेजें") : title}
+            {kind === "reopen"
+              ? t("Resume auction", "नीलामी फिर शुरू करें")
+              : kind === "delete"
+                ? t("Confirm deletion", "हटाने की पुष्टि करें")
+                : kind === "settings"
+                  ? t("Save changes", "बदलाव सहेजें")
+                  : title}
           </button>
         </form>
       </Modal>
@@ -306,8 +389,48 @@ export function History({ room, act, host, active }) {
     [log, show] = useState(false);
   const valid = room.bids.filter((b) => !b.reversed_at);
   const leading = valid[0];
+  const nameForSlot = (slot) => {
+    const member = room.pool.find((m) => m.number === slot);
+    return member && !room.masked ? member.name + " · #" + slot : "#" + slot;
+  };
+  const timeline = [
+    ...room.events,
+    ...room.bids.map((b) => ({ kind: "bid", at: b.at, detail: b })),
+    { kind: "start", at: room.start, detail: {} },
+    ...(room.result
+      ? [{ kind: "settled", at: room.result.finished, detail: room.result }]
+      : []),
+    ...(room.expired &&
+    !room.events.some(
+      (e) => e.kind === "expire" && Math.abs(e.at - room.expiry) < 1,
+    )
+      ? [{ kind: "expired", at: room.expiry, detail: {} }]
+      : []),
+  ].sort((a, b) => b.at - a.at);
+  const resultText = (result) =>
+    (room.pool.find((m) => m.id === result.winner)?.name ?? "") +
+    " · " +
+    money(result.payout);
   const eventName = (e) =>
     ({
+      start: t("Auction started", "नीलामी शुरू हुई"),
+      bid:
+        t("Bid", "बोली") +
+        " · " +
+        room.pool.find((m) => m.id === e.detail.member)?.name +
+        " · " +
+        money(e.detail.amount),
+      settled: t("Winner", "विजेता") + " · " + resultText(e.detail),
+      expired: t("Invitation expired", "निमंत्रण समाप्त"),
+      expire: t("Link closed by host", "संचालक ने लिंक बंद किया"),
+      resume:
+        t("Bidding restored for ", "बोली बहाल हुई · ") +
+        nameForSlot(e.detail.slot),
+      reopen:
+        t("Reopened for everyone", "सभी के लिए फिर खुली") +
+        " · " +
+        e.detail.seconds +
+        t("s", " सेकंड"),
       invite: t(
         e.detail.count + " members added",
         e.detail.count + " सदस्य जोड़े गए",
@@ -323,10 +446,11 @@ export function History({ room, act, host, active }) {
           : t("Names visible", "नाम दिखे")),
       checkout:
         (e.detail.actor === "host"
-          ? t("Host checked out bidder #", "संचालक ने बोली रोकी · #")
-          : t("Checked out · #", "बोली रोकी · #")) + e.detail.slot,
+          ? t("Host stopped bidding for ", "संचालक ने बोली रोकी · ")
+          : t("Stopped bidding · ", "बोली रोकी · ")) +
+        nameForSlot(e.detail.slot),
       all_out: t(
-        "Everyone checked out. Bidding closed.",
+        "Everyone stopped bidding.",
         "सभी ने बोली रोक दी। नीलामी बंद हुई।",
       ),
       finish: t("Ended by host", "संचालक ने नीलामी समाप्त की"),
@@ -350,11 +474,36 @@ export function History({ room, act, host, active }) {
         </button>
       </div>
       {log ? (
-        room.events.length ? (
-          room.events.map((e, i) => (
+        timeline.length ? (
+          timeline.map((e, i) => (
             <div key={i} className="listrow">
-              <div className="grow">{eventName(e)}</div>
-              <small>{clock(e.at)}</small>
+              <div className="grow">
+                {eventName(e)}
+                {host && e.detail.previous && (
+                  <small>
+                    {t("Previous winner", "पिछला विजेता")} ·{" "}
+                    {resultText(e.detail.previous)} ·{" "}
+                    {new Date(e.detail.previous.finished * 1000).toLocaleString(
+                      t("en-IN", "hi-IN"),
+                      { dateStyle: "medium", timeStyle: "short" },
+                    )}
+                  </small>
+                )}
+                {e.detail.draw_cancelled && (
+                  <small>{t("Draw cancelled", "ड्रॉ रद्द हुआ")}</small>
+                )}
+                {e.detail.new_link && (
+                  <small>{t("New link issued", "नया लिंक जारी हुआ")}</small>
+                )}
+              </div>
+              <small className="right">
+                {new Date(e.at * 1000).toLocaleDateString(t("en-IN", "hi-IN"), {
+                  day: "numeric",
+                  month: "short",
+                })}
+                <br />
+                {clock(e.at)}
+              </small>
             </div>
           ))
         ) : (

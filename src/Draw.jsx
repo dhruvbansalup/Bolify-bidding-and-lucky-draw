@@ -45,7 +45,7 @@ export function Draw({ room, now, host }) {
     e.preventDefault();
     const number = Number(e.target.elements.number.value);
     run(async () => {
-      await api(pathFor(token) + "/number", { number });
+      await api(pathFor(token) + "/number", { number, cycle: room.cycle });
       set(true);
     });
   }

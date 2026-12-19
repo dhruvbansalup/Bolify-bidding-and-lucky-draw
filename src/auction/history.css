@@ -1,0 +1,139 @@
+.reopenBar {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+  background: #ecf6ef;
+  border: 1px solid #d5eade;
+  padding: 16px 20px;
+  border-radius: 14px;
+  color: #154c38;
+}
+.reopenBar small {
+  margin-top: 4px;
+}
+.rosterFilter {
+  padding: 12px 18px;
+}
+.rosterFilter select {
+  width: 100%;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 6px 10px;
+  color: #254b3b;
+  background: #f9fbfa;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.roster .listrow .checkoutAction {
+  gap: 4px;
+  font-size: 12px;
+  padding: 0 8px;
+  white-space: normal;
+  max-width: 115px;
+}
+.roster .checkoutAction.resume {
+  color: var(--green);
+  background: #ecf8ef;
+  border-color: #cde8d8;
+}
+.presence.online,
+.archiveWinner,
+.securityNotice {
+  color: var(--green);
+  font-weight: 600;
+}
+.archiveWinner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.archiveWinner svg {
+  width: 16px;
+  height: 16px;
+}
+.searchArchive {
+  position: relative;
+  display: block;
+  max-width: 520px;
+}
+.searchArchive input {
+  margin: 0;
+  padding-left: 44px;
+  background: white;
+}
+.searchArchive svg {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.history .right {
+  flex-shrink: 0;
+}
+.deleteRoom {
+  margin-block: 6px;
+}
+@media (max-width: 1020px) {
+  .top nav {
+    gap: 9px;
+  }
+  .top nav button {
+    gap: 5px;
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 880px) {
+  .top nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  .top nav {
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .top nav button {
+    width: auto;
+    flex: 1;
+  }
+  .reopenBar {
+    padding: 14px;
+  }
+  .reopenBar button {
+    width: 100%;
+  }
+  .archiveList .archiveRow {
+    gap: 8px;
+    padding: 16px 12px;
+  }
+  .archiveRow .symbol,
+  .archiveRow > svg {
+    display: none;
+  }
+  .archiveRow .badge {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+  .archiveWinner {
+    font-size: 13px;
+  }
+  .rosterFilter {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 390px) {
+  .top nav button {
+    font-size: 12px;
+  }
+  .roster .checkoutAction svg {
+    display: none;
+  }
+  .roster .listrow .checkoutAction {
+    max-width: 82px;
+  }
+}

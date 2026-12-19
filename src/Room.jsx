@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { Timer, Crown, ArrowLeft, Link2, LockKeyhole } from "lucide-react";
+import {
+  Timer,
+  Crown,
+  ArrowLeft,
+  Link2,
+  LockKeyhole,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { invite } from "./api";
 import { useText } from "./i18n";
 import { money, timeLeft, Notice, CopyButton } from "./shared";
@@ -15,9 +23,9 @@ export default function Room({ token, home, go, refreshHome }) {
   const host = !!home,
     t = useText();
   const { room, status, now, refresh } = useRoom(token, host);
-  const [action, act] = useState(null),
+  const [action, setAction] = useState(null),
     [switching, switchUser] = useState(false);
-  if (status === "gone" || (room && now >= room.expiry))
+  if (status === "gone" || (!host && room && now >= room.expiry))
     return (
       <Notice title={t("Link unavailable", "लिंक उपलब्ध नहीं है")}>
         <p>
@@ -57,10 +65,11 @@ export default function Room({ token, home, go, refreshHome }) {
     total = latest?.amount ?? minimum;
   const left = Math.max(0, Math.ceil(end - now));
   const active = room.status === "ACTIVE";
-  const drawing = draw && (!result || now < result.finished + 5);
+  const expired = room.expired || now >= room.expiry;
+  const drawing = !expired && draw && (!result || now < result.finished + 5);
   const ended = result && !drawing;
   const winner = ended ? result.winner : latest?.member;
-  const url = invite(token);
+  const url = invite(room.invitation);
   const publicRoom = room.masked
     ? {
         ...room,
@@ -71,8 +80,10 @@ export default function Room({ token, home, go, refreshHome }) {
       }
     : room;
   const name = (id) => publicRoom.pool.find((m) => m.id === id)?.name;
+  const act = (value) =>
+    setAction(value ? { cycle: room.cycle, ...value } : null);
   function done(saved) {
-    if (saved && action.kind === "expire") go("Auctions");
+    if (saved && ["delete", "expire"].includes(action.kind)) go("History");
     else if (saved) refresh();
     act(null);
   }
@@ -80,7 +91,7 @@ export default function Room({ token, home, go, refreshHome }) {
     <>
       <Top
         home={home}
-        tab="Auctions"
+        tab={expired ? "History" : "Auctions"}
         go={go}
         name={host ? home.host : name(me)}
         switchUser={host ? null : () => switchUser(true)}
@@ -92,32 +103,78 @@ export default function Room({ token, home, go, refreshHome }) {
         }
       >
         {host && (
-          <button className="textbtn back" onClick={() => go("Auctions")}>
+          <button
+            className="textbtn back"
+            onClick={() => go(expired ? "History" : "Auctions")}
+          >
             <ArrowLeft />
-            {t("All auctions", "सभी नीलामियाँ")}
+            {expired
+              ? t("Auction history", "नीलामी का इतिहास")
+              : t("All auctions", "सभी नीलामियाँ")}
           </button>
         )}
         <div className="between roomtitle">
           <div className="row">
             <h1>{room.name}</h1>
             <span className={"badge " + room.status}>
-              {ended
-                ? t("Ended", "समाप्त")
-                : drawing
-                  ? t("Lucky draw", "लकी ड्रॉ")
-                  : left
-                    ? t("Live", "जारी")
-                    : t("Closing", "बंद हो रही है")}
+              {expired
+                ? t("Link closed", "लिंक बंद")
+                : ended
+                  ? t("Ended", "समाप्त")
+                  : drawing
+                    ? t("Lucky draw", "लकी ड्रॉ")
+                    : left
+                      ? t("Live", "जारी")
+                      : t("Closing", "बंद हो रही है")}
             </span>
           </div>
-          {host && (
+          {host && !expired && (
             <CopyButton value={url}>{t("Copy link", "लिंक कॉपी करें")}</CopyButton>
           )}
         </div>
+        {host && !active && (
+          <div className="reopenBar">
+            <div className="grow">
+              <b>
+                {expired
+                  ? t(
+                      "Only you can see this record",
+                      "यह रिकॉर्ड केवल आप देख सकते हैं",
+                    )
+                  : t("Bidding has ended", "बोली बंद हो गई है")}
+              </b>
+              <small>
+                {new Date(room.start * 1000).toLocaleString(
+                  t("en-IN", "hi-IN"),
+                  { dateStyle: "medium", timeStyle: "short" },
+                )}{" "}
+                · {room.count} {t("invited", "आमंत्रित")}
+              </small>
+            </div>
+            <button
+              className="primary"
+              disabled={status !== "online"}
+              onClick={() => act({ kind: "reopen", cycle: room.cycle })}
+            >
+              <RotateCcw />
+              {t("Reopen auction", "नीलामी फिर खोलें")}
+            </button>
+          </div>
+        )}
+        {host &&
+          active &&
+          room.events.find((e) => e.kind === "reopen")?.detail.new_link && (
+            <p className="closedNotice">
+              {t(
+                "New invitation ready. Share the new link with the group. The old link stays closed.",
+                "नया निमंत्रण तैयार है। समूह को नया लिंक भेजें। पुराना लिंक बंद रहेगा।",
+              )}
+            </p>
+          )}
         {room.remaining === 0 && !active && (
           <div className="closedNotice" role="status">
             {t(
-              "Everyone checked out. Bidding closed early.",
+              "Everyone stopped bidding. The auction closed early.",
               "सभी ने बोली रोक दी है। नीलामी समय से पहले बंद हो गई।",
             )}
           </div>
@@ -161,7 +218,7 @@ export default function Room({ token, home, go, refreshHome }) {
                 </span>
                 <span className="row">
                   <Timer />
-                  {ended
+                  {ended || expired
                     ? t("Closed", "बंद")
                     : drawing
                       ? t("Draw", "ड्रॉ")
@@ -211,6 +268,9 @@ export default function Room({ token, home, go, refreshHome }) {
             {!host && active && (
               <>
                 <BidPanel
+                  key={
+                    room.cycle + "-" + pool.find((m) => m.id === me)?.revision
+                  }
                   room={room}
                   refresh={refresh}
                   disabled={!left || status !== "online"}
@@ -232,7 +292,7 @@ export default function Room({ token, home, go, refreshHome }) {
               </>
             )}
             {drawing ? (
-              <Draw room={room} now={now} host={host} />
+              <Draw key={room.cycle} room={room} now={now} host={host} />
             ) : (
               <>
                 <section className="panel inside math">
@@ -275,47 +335,50 @@ export default function Room({ token, home, go, refreshHome }) {
                   {active && <Tools room={room} act={act} />}
                   <Waiting room={room} />
                 </div>
-                <section className="panel inside stack compact">
-                  <h2 className="row">
-                    <Link2 />
-                    {t("Private invite", "निजी निमंत्रण")}
-                  </h2>
-                  {room.group && <p>{room.group}</p>}
-                  <CopyButton
-                    cls="primary"
-                    value={
-                      t(
-                        "Join our private auction on Bolify with your mobile number and PIN.",
-                        "अपने मोबाइल नंबर और पिन से Bolify पर हमारी निजी नीलामी में जुड़ें।",
-                      ) +
-                      "\n" +
-                      url
-                    }
-                  >
-                    {t("Copy WhatsApp invite", "WhatsApp निमंत्रण कॉपी करें")}
-                  </CopyButton>
-                  <small>
-                    {t("Link expires ", "लिंक की समाप्ति ")}
-                    {new Date(room.expiry * 1000).toLocaleString(
-                      t("en-IN", "hi-IN"),
-                      {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      },
-                    )}
-                  </small>
-                </section>
+                {!expired && (
+                  <section className="panel inside stack compact">
+                    <h2 className="row">
+                      <Link2 />
+                      {t("Private invite", "निजी निमंत्रण")}
+                    </h2>
+                    {room.group && <p>{room.group}</p>}
+                    <CopyButton
+                      cls="primary"
+                      value={
+                        t(
+                          "Join our private auction on Bolify with your mobile number and PIN.",
+                          "अपने मोबाइल नंबर और पिन से Bolify पर हमारी निजी नीलामी में जुड़ें।",
+                        ) +
+                        "\n" +
+                        url
+                      }
+                    >
+                      {t("Copy WhatsApp invite", "WhatsApp निमंत्रण कॉपी करें")}
+                    </CopyButton>
+                    <small>
+                      {t("Link expires ", "लिंक की समाप्ति ")}
+                      {new Date(room.expiry * 1000).toLocaleString(
+                        t("en-IN", "hi-IN"),
+                        {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        },
+                      )}
+                    </small>
+                  </section>
+                )}
               </>
             )}
             <Roster
+              key={room.cycle}
               room={publicRoom}
               host={host}
               enabled={left > 0 && status === "online"}
               refresh={refresh}
             />
-            {host && (
+            {host && !expired && (
               <button
                 className="danger textbtn"
                 onClick={() => act({ kind: "expire" })}
@@ -324,10 +387,19 @@ export default function Room({ token, home, go, refreshHome }) {
                 {t("Expire link now", "लिंक अभी बंद करें")}
               </button>
             )}
+            {host && ["ENDED", "EXPIRED"].includes(room.status) && (
+              <button
+                className="danger textbtn deleteRoom"
+                onClick={() => act({ kind: "delete", cycle: room.cycle })}
+              >
+                <Trash2 />
+                {t("Delete permanently", "हमेशा के लिए हटाएँ")}
+              </button>
+            )}
           </aside>
         </div>
       </main>
-      {action && (
+      {action && action.cycle === room.cycle && (
         <ActionModal
           room={room}
           home={home}

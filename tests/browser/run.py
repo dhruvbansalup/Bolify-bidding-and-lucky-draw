@@ -13,7 +13,7 @@ from pathlib import Path
 import uvicorn
 
 ROOT = Path(__file__).resolve().parents[2]
-SUITE = ["browser", "workflows", "checkout", "draw"]
+SUITE = ["browser", "workflows", "checkout", "draw", "host"]
 
 
 def main():
@@ -42,7 +42,7 @@ def main():
                 if not thread.is_alive() or time.monotonic() > deadline:
                     raise RuntimeError("Test API failed to start")
                 time.sleep(0.05)
-            for name in SUITE:
+            for name in ["host"] if sys.argv[1:] == ["--host-only"] else SUITE:
                 print(f"Running {name}", flush=True)
                 subprocess.run(["node", f"tests/browser/{name}.mjs"], check=True, timeout=125)
         finally:

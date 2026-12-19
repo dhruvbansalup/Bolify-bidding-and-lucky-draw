@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
+  History,
   Gavel,
   Users,
   Plus,
@@ -23,6 +24,7 @@ import {
 } from "./shared";
 import { Groups, Members, GroupForm, MemberForm } from "./accounts/Directory";
 import PasswordForm from "./accounts/PasswordForm";
+import Archive from "./auction/Archive";
 import Create from "./auction/Create";
 import { LanguageButton, useText } from "./i18n";
 
@@ -34,6 +36,7 @@ export function Top({ home, tab, go, name, switchUser }) {
     ["Auctions", Gavel, t("Auctions", "नीलामी")],
     ["Groups", Users, t("Groups", "समूह")],
     ["Members", BookUser, t("Members", "सदस्य")],
+    ["History", History, t("History", "इतिहास")],
   ];
   return (
     <header>
@@ -67,7 +70,9 @@ export function Top({ home, tab, go, name, switchUser }) {
             </span>
           </button>
         </div>
-        {menu === "password" && home && <PasswordForm close={() => open(false)} />}
+        {menu === "password" && home && (
+          <PasswordForm close={() => open(false)} />
+        )}
         {menu === true && (
           <Modal title={t("Account", "खाता")} close={() => open(false)}>
             <div className="stack">
@@ -75,7 +80,12 @@ export function Top({ home, tab, go, name, switchUser }) {
                 <Avatar name={name} />
                 {name}
               </div>
-              {home && <button className="secondary" onClick={() => open("password")}><KeyRound />{t("Change password", "पासवर्ड बदलें")}</button>}
+              {home && (
+                <button className="secondary" onClick={() => open("password")}>
+                  <KeyRound />
+                  {t("Change password", "पासवर्ड बदलें")}
+                </button>
+              )}
               {switchUser && (
                 <button
                   className="secondary"
@@ -139,6 +149,13 @@ export default function Host({ home, refresh, tab, go, open }) {
       t("New auction", "नई नीलामी"),
       () => start(null),
     ],
+    History: [
+      t("Auction history", "नीलामी का इतिहास"),
+      t(
+        "Review results, members and past bids, even after an invitation expires.",
+        "लिंक बंद होने के बाद भी नतीजे, सदस्य और बोलियाँ देखें।",
+      ),
+    ],
     Members: [
       t("Members", "सदस्य"),
       t(
@@ -167,14 +184,16 @@ export default function Host({ home, refresh, tab, go, open }) {
             <h1>{title}</h1>
             <p>{description}</p>
           </div>
-          {(tab !== "Auctions" || visible.length > 0) && (
+          {action && (tab !== "Auctions" || visible.length > 0) && (
             <button className="primary" onClick={callback}>
               <Plus />
               {action}
             </button>
           )}
         </div>
-        {tab === "Members" ? (
+        {tab === "History" ? (
+          <Archive members={members} open={open} />
+        ) : tab === "Members" ? (
           <Members members={members} reset={add} />
         ) : tab === "Groups" ? (
           <Groups home={home} edit={edit} start={start} />
