@@ -7,7 +7,10 @@ React renders the Vite bundle served by FastAPI. The HTML contains no room infor
 | Module | Responsibility |
 | --- | --- |
 | app.py | Application startup, static files, request headers and closing worker |
-| backend/models.py | SQLAlchemy tables, transaction scope and upgrade |
+| backend/models.py | SQLAlchemy tables, indexes and relationships |
+| backend/config.py and db.py | Environment settings, transaction scope and Alembic revision checks |
+| migrations/versions | Legacy adoption, ordered membership tables and checkout records |
+| backend/checkout.py | Confirmed member and host checkout and final participation count |
 | backend/accounts.py and security.py | Host setup, directory, PIN recovery, signed sessions and throttling |
 | backend/groups.py | Named membership lists and validation |
 | backend/auctions.py and rooms.py | Room creation, access checks, bid acceptance and number entry |
@@ -21,6 +24,10 @@ React renders the Vite bundle served by FastAPI. The HTML contains no room infor
 | src/api.js and i18n.jsx | Session-aware requests, language choice and translated errors |
 
 ## Data and invariants
+
+Group membership lives in group_members. Each auction copies its invitation order into auction_members, assigning a stable slot per member. A checkout references that room and member pair. The primary key prevents repeat checkouts, and the record stores the actor role and timestamp. Checkout never removes a roster entry. A live snapshot counts everyone without a checkout, regardless of connection state.
+
+Checkout, bid acceptance, host controls and timeout settlement share the room lock. The last checkout closes bidding in the same transaction. An accepted bid survives checkout. A bid arriving after checkout fails. Repeated checkout requests return the original timestamp without repeating side effects. The client submits the ID of the lead it reviewed, or null for the opening bid.
 
 A group stores a normalized unique name and member IDs. Each auction owns a copy of its roster. Late invitees append to that list, preserving prior slot numbers. Rules hold group attribution, the per-bid buffer and live visibility choice. While masked, the server replaces participant references with room slots and omits names, mobile numbers and free-form reasons from the member view. The host retains moderation access.
 

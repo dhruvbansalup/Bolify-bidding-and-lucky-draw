@@ -1,24 +1,44 @@
-# Operations and upgrade guide
+# Operations and upgrades
 
-## Configuration
+## Settings
 
-| Variable | Behavior |
+The backend reads the project root `.env` at startup. Process variables take precedence. Restart after changes. The Compose deployment has a separate `deploy/.env` described in [Deployment](deployment.md). Never commit either file.
+
+| Setting | Behavior |
 | --- | --- |
-| DATABASE_URL | Defaults to sqlite:///bolify.db. PostgreSQL URLs use psycopg. |
-| BOLIFY_SECRET | Stable private signing secret. When unset a random key is persisted in .bolify-key. |
-| SECURE_COOKIE | Set to 1 behind an HTTPS reverse proxy. Direct HTTPS requests also set secure cookies. |
-| CHROME_PATH | Optional Chrome executable override for browser checks. |
+| `BOLIFY_ENV` | `development`, `test` or `production`. Production disables browser enrollment for the host. |
+| `DATABASE_URL` | Defaults to `sqlite:///bolify.db` relative to the project root. PostgreSQL uses `postgresql+psycopg://user:password@host:5432/bolify`. Required in production. |
+| `BOLIFY_SECRET` | Stable private signing key. Development generates `.bolify-key` when blank. Production requires at least 32 characters. Changing the key invalidates sessions. |
+| `SECURE_COOKIE` | Use 0 for local HTTP. Production requires 1 and browser access over HTTPS. |
+| `AUTO_MIGRATE` | Defaults to 1 locally. The deployment uses 0 and applies migrations before starting the service. |
 
-Run from the project root with one Uvicorn process. The presence map and throttling are in process memory. A browser profile receives a signed device cookie and one signed session. Active logins enforce uniqueness for the browser identifier and account. PIN and approval sign-ins use the same replacement logic. Account changes are observed through storage events and server revalidation. A separate browser, private window or cleared cookies can create a different profile on the same hardware. No physical fingerprinting is performed.
+## SQLite backup and upgrade
 
-## Upgrade and rollback
+Stop the local process before an upgrade. Check the configured database path and use that file in place of `bolify.db` if necessary. The snapshot command opens the source read-only, creates a timestamped file under `backups/` and checks its integrity and foreign keys.
 
-Stop writes before backing up. Use SQLite online backup or a consistent database dump, and store the signing key separately under restricted access. First startup creates missing tables and copies legacy bids to bid_ledger in ID order. The ledger-v2 marker prevents repeat imports. Original bid rows are retained. Existing credentials still work, but the new single-session cookie requires signing in again.
+```powershell
+.venv\Scripts\python.exe scripts/backup_sqlite.py bolify.db
+.venv\Scripts\python.exe -m alembic current
+npm.cmd run migrate
+.venv\Scripts\python.exe -m alembic check
+npm.cmd run build
+npm.cmd start
+```
 
-For this workspace the checked pre-upgrade backup is .checks/pre-v2.db. Keep it private. Check the counts of members, auctions and legacy bids against the backup, then confirm database integrity. Restore a backup to a separate path and point DATABASE_URL there to validate it before switching. Restoring an older copy discards later changes unless they are reconciled. Never run two versions against one database.
+Keep the backup, signing key and environment settings in restricted storage. Retain the release identifier. Verify the restored data in a separate location before relying on the backup.
 
-## Deployment boundaries
+## Schema history
 
-The local server binds only to 127.0.0.1. Before inviting remote phones, set up the host privately, use HTTPS with WebSocket forwarding, preserve the original Host header, disable proxy caching and redact room tokens in logs. Keep credentials, keys, databases, screenshots and backups outside the published files. Use persistent storage and verify time synchronization. Ensure outbound relay access. Keep PostgreSQL private, load test writes, review the short PIN policy and conduct a security review before handling consequential auctions.
+| Revision | Change |
+| --- | --- |
+| 0001 | Create the baseline or adopt an existing database. Import older bids in ID order if the ledger marker is absent. |
+| 0002 | Move group and auction rosters to membership tables with stable slots and relationship checks. Enforce unique active bid amounts per room. |
+| 0003 | Track one checkout per auction member with actor and time. |
 
-Expiry removes access without deleting records. Establish retention and access policies for backups, bid history and exported receipts before wider deployment. The current release has no public hosting, payment processing or self-service host password recovery.
+Inspect `alembic_version`, member counts, bid totals and a known result after upgrade. A schema mismatch stops startup when automatic upgrades are disabled. For rollback, pause writes, preserve the current database and restore the matching release and backup to a fresh path. Validate before switching `DATABASE_URL`. Reconcile any later changes first. Never run old and new writers concurrently.
+
+## Sessions, access and retention
+
+One signed device cookie identifies a browser profile. Changing accounts replaces that profile’s prior session. Signing into the same account elsewhere revokes the old session. Different browsers, private windows and cleared cookies can create new profiles on the same hardware. The server cannot enforce one account per physical phone across independent browsers.
+
+Run one Uvicorn process. Presence and throttling are in memory. Monitor clock synchronization and closing worker errors. Keep invite URLs out of logs. Expiring a link removes access and retains stored records. Decide who may access backups, how long to retain them and when to delete them. Store the host password privately. No self-service host recovery is provided.

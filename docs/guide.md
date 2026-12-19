@@ -22,15 +22,21 @@ Choose **New auction** beside a saved group to prefill its name and invitees. Ch
 | End auction | Immediately close bidding. The highest valid offer wins. If all bids are absent or reversed, the draw begins. Closing is final. |
 | Expire link now | Removes access immediately, including host access. Use this only when results no longer need to be visible. |
 
-Time already granted stays in place after a reversal. **Host activity** lists rule changes, added time, invitations, reversals and early closure. Avoid personal information in reversal reasons. Participants can see them after bidding closes.
+Time already granted stays in place after a reversal. **Activity** lists rule changes, added time, invitations, checkouts, reversals and early closure. Avoid personal information in reversal reasons. Participants can see them after bidding closes.
 
 ## Join and bid
 
 Open the private link and enter your mobile number and PIN. If needed, choose **Forgot PIN? Ask the host**. Confirm the displayed code with the host through a known channel within five minutes. A remembered login works on other invitations where you are on the list.
 
-The two shortcuts raise by one or two increments. A custom amount is the full bid. Larger custom jumps require confirmation. The server decides which concurrent offer was accepted. Check the latest amount if someone else submitted first.
+The two shortcuts raise by one or two increments. A custom amount is the full bid. Review the amount and payout before confirming **every** bid. Cancel to go back without placing it. If another bid takes the lead while the dialog is open, review the new amount before trying again.
 
 The account menu lets a bidder switch accounts on the same browser. Completing a new sign-in revokes the previous account on that profile and the new account’s prior session elsewhere. To test host and member together, use independent browser profiles.
+
+## Stop bidding
+
+Choose **Check out** to watch without bidding again in this auction. The host can select **Check out** beside a member, including someone offline. Check the name and confirm or cancel. Checkout is final for this round and survives reloads and new sign-ins. All accepted bids still count, so someone who has checked out can win.
+
+Closing a tab or signing out leaves you eligible to bid. The remaining count includes everyone invited, including late additions and people who never opened the link. One remaining member can keep bidding. When everyone checks out, the highest valid bid wins immediately. If there is no valid bid, the draw starts immediately with **all invitees**, including those who checked out. The usual draw input window still applies.
 
 ## Settlement
 

@@ -5,7 +5,7 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | /home | Host setup state or signed-in dashboard with members, groups and unexpired rooms |
-| POST | /host | First setup with name, password and setup=true, subsequently password only |
+| POST | /host | Local setup with name, password and setup=true. Production requires terminal setup. Sign in with password only. |
 | POST | /logout?host=true | Revoke host login. Omit the query for member logout |
 | POST | /members | Register name and ten-digit phone. Returns ID and one-time PIN display |
 | POST | /members/{id}/reset | Replace PIN and invalidate prior sign-in |
@@ -16,7 +16,8 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 | GET | /rooms/{token} | Viewer-filtered room. Host view needs host=true |
 | POST | /rooms/{token}/join | Phone plus PIN or phone alone for approval |
 | POST | /rooms/{token}/entry/{key}/{action} | Host uses approved or rejected. Waiting client uses check |
-| POST | /rooms/{token}/bid | Integer amount and UUID key. Reuse the same key for retry |
+| POST | /rooms/{token}/bid | Confirm the amount against the reviewed leading bid |
+| POST | /rooms/{token}/checkout | Stop bidding for yourself or, as host, a specified member |
 | POST | /rooms/{token}/number | Optional draw number from 1 through 99 |
 | POST | /rooms/{token}/control | Host action with UUID key and kind |
 | POST | /rooms/{token}/expire | Immediately end link access |
@@ -40,6 +41,18 @@ Paths are same-origin. Send JSON for writes. All routes below start with /api. C
 ```
 
 Use actual directory IDs. For a saved group include group_id and its exact membership. The server rejects changed groups. Amounts are whole rupees. The duration and buffer use seconds. The keep field uses minutes.
+
+## Confirming a bid or checkout
+
+Send the full amount and a fresh UUID. The expected_bid_id field is required. Use null before the first valid bid, otherwise use the ID of the highest valid bid. Reuse the key only when retrying the same confirmed request.
+
+```json
+{"amount":7000,"key":"6c35acba-7e42-440b-9d97-147db0cbf123","expected_bid_id":null,"confirmed":true}
+```
+
+A changed lead returns 409. Refresh the room and ask for confirmation again. Checkout requires `{"confirmed":true}` for members or `{"confirmed":true,"member_id":42}` for the host. Omit member_id for self checkout. The response contains ok, status and checked_out_at. Retrying returns the original timestamp. A snapshot exposes remaining and each pool entry’s checked_out, checked_out_at and checked_out_by fields. The final checkout settles valid bids or starts a draw using the full pool.
+
+Outside the API prefix, GET /healthz checks database access and returns 200 when ready or 503 on database failure.
 
 ## Control bodies
 
